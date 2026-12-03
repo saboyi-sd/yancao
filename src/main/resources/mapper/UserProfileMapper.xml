@@ -3,115 +3,233 @@
 
 <mapper namespace="com.office.yancao.mapper.UserProfileMapper">
 
-    <!-- 用户组织信息 -->
     <select id="selectUserOrgs" resultType="com.office.yancao.dto.OrgDTO">
         SELECT
-        o.id        AS orgId,
-        o.org_name  AS orgName,
-        o.org_type  AS orgType,
-        uo.org_role AS orgRole
-        FROM t_user_org uo
-        JOIN t_org o ON uo.org_id = o.id
-        WHERE uo.user_id = #{userId}
+            org.id          AS orgId,
+            org.org_name    AS orgName,
+            org.org_type    AS orgType,
+            role.role_name  AS orgRole
+        FROM t_user_org user_org
+        JOIN t_org org ON user_org.org_id = org.id
+        JOIN t_org_role role ON role.id = user_org.role_id
+        WHERE user_org.user_id = #{userId}
+          AND user_org.is_current = 1
+        ORDER BY org.sort, org.id
     </select>
 
-    <!-- 用户岗位信息 -->
     <select id="selectUserPosts" resultType="com.office.yancao.dto.PostDTO">
         SELECT
-        p.id            AS postId,
-        p.post_name     AS postName,
-        pp.support_name AS supportName,
-
-        s.id            AS sectionId,
-        s.org_name      AS sectionName,
-        up.line         AS line
-        FROM t_user_post up
-        JOIN t_post p ON up.post_id = p.id
-        JOIN t_post pp ON up.support_id = pp.id
-        JOIN t_org s ON up.section_id = s.id
-        WHERE up.user_id = #{userId}
+            main_post.id          AS postId,
+            main_post.post_name   AS postName,
+            (
+                SELECT support_post.post_name
+                FROM t_user_post support_relation
+                JOIN t_post support_post ON support_post.id = support_relation.post_id
+                WHERE support_relation.user_id = user_post.user_id
+                  AND support_relation.assignment_type = 'SUPPORT'
+                  AND support_relation.is_current = 1
+                ORDER BY support_relation.id
+                LIMIT 1
+            ) AS supportName,
+            section.id            AS sectionId,
+            section.org_name      AS sectionName,
+            user_post.line_code   AS line
+        FROM t_user_post user_post
+        JOIN t_post main_post ON user_post.post_id = main_post.id
+        LEFT JOIN t_org section ON section.id = main_post.section_id
+        WHERE user_post.user_id = #{userId}
+          AND user_post.assignment_type = 'PRIMARY'
+          AND user_post.is_current = 1
+        ORDER BY user_post.id
     </select>
 
     <select id="selectMembersByOrg" resultType="com.office.yancao.dto.OrgMemberDTO">
         SELECT
-            u.id        AS userId,
-            u.username  AS username,
-            uo.org_role AS orgRole
-        FROM t_user_org uo
-                 JOIN t_user u ON uo.user_id = u.id
-        WHERE uo.org_id = #{orgId}
+            u.id          AS userId,
+            u.username    AS username,
+            role.role_name AS orgRole
+        FROM t_user_org user_org
+        JOIN t_user u ON user_org.user_id = u.id
+        JOIN t_org_role role ON role.id = user_org.role_id
+        WHERE user_org.org_id = #{orgId}
+          AND user_org.is_current = 1
+          AND u.status = 1
+        ORDER BY u.id
     </select>
 
-    <select id="selectUserFullInfo"
-            resultType="com.office.yancao.dto.UserFullInfoDTO">
+    <sql id="UserFullInfoSelect">
         SELECT
-            u.id            AS userId,
-            u.username      AS username,
-            u.phone         AS phone,
-            u.employee_id   AS employeeId,
+            u.id           AS userId,
+            u.username     AS username,
+            u.phone        AS phone,
+            u.employee_id  AS employeeId,
+            u.role         AS role,
+            u.birthday     AS birthday,
 
-            -- 工段信息（取第一条，若多值可改为聚合）
-            MAX(s.id)       AS sectionId,
-            MAX(s.org_name) AS sectionName,
+            MAX(CASE WHEN org.org_type = 'workshop' THEN org.org_name END) AS department,
 
-            -- 岗位信息（取第一条，若多值可改为聚合）
-            MAX(up.line)    AS line,
-            MAX(p.id)       AS postId,
-            MAX(p.post_name) AS postName,
-            MAX(pp.post_name) AS supportName
+            MAX(CASE WHEN org.org_type = 'team' THEN org.id END) AS classId,
+            MAX(CASE WHEN org.org_type = 'team' THEN org.org_name END) AS className,
+            MAX(CASE WHEN org.org_type = 'team' THEN role.role_name END) AS classRole,
 
+            MAX(CASE WHEN org.org_type = 'management' THEN org.id END) AS groupId,
+            MAX(CASE WHEN org.org_type = 'management' THEN org.org_name END) AS groupName,
+            MAX(CASE WHEN org.org_type = 'management' THEN role.role_name END) AS groupRole,
+
+            MAX(CASE WHEN org.org_type = 'party_branch' THEN org.id END) AS partyId,
+            MAX(CASE WHEN org.org_type = 'party_branch' THEN org.org_name END) AS partyName,
+            MAX(CASE WHEN org.org_type = 'party_branch' THEN role.role_name END) AS partyRole,
+
+            MAX(CASE WHEN org.org_type = 'party_group' THEN org.id END) AS partyGroupId,
+            MAX(CASE WHEN org.org_type = 'party_group' THEN org.org_name END) AS partyGroupName,
+            MAX(CASE WHEN org.org_type = 'party_group' THEN role.role_name END) AS partyGroupRole,
+
+            MAX(section.id) AS sectionId,
+            MAX(section.org_name) AS sectionName,
+            MAX(user_post.line_code) AS line,
+            MAX(main_post.id) AS postId,
+            MAX(main_post.post_name) AS postName,
+            MAX(support_post.id) AS supportId,
+            MAX(support_post.post_name) AS supportName,
+            MAX(support_post.post_name) AS supportPosition,
+            MAX(support_relation.line_code) AS supportLine,
+            COALESCE(
+                MAX(main_post.post_name),
+                MAX(CASE WHEN org.org_type = 'team' THEN role.role_name END),
+                MAX(CASE WHEN org.org_type = 'management' THEN role.role_name END)
+            ) AS position,
+            COALESCE(
+                CASE
+                    WHEN MAX(CASE WHEN org.org_type = 'team' THEN role.role_code END)
+                         IN ('TEAM_LEADER', 'DEPUTY_TEAM_LEADER')
+                        THEN MAX(CASE WHEN org.org_type = 'team' THEN role.role_name END)
+                    ELSE MAX(CASE WHEN org.org_type = 'management' THEN role.role_name END)
+                END,
+                MAX(CASE WHEN org.org_type = 'team' THEN role.role_name END),
+                '成员'
+            ) AS mangerName
         FROM t_user u
-                 LEFT JOIN t_user_org uos ON uos.user_id = u.id
-                 LEFT JOIN t_org s ON s.id = uos.org_id AND s.org_type = 'section'
-                 LEFT JOIN t_user_post up ON up.user_id = u.id
-                 LEFT JOIN t_post p ON p.id = up.post_id
-                 LEFT JOIN t_post pp ON pp.id = up.support_id
+        LEFT JOIN t_user_org user_org
+            ON user_org.user_id = u.id
+           AND user_org.is_current = 1
+        LEFT JOIN t_org org ON org.id = user_org.org_id
+        LEFT JOIN t_org_role role ON role.id = user_org.role_id
+        LEFT JOIN t_user_post user_post
+            ON user_post.user_id = u.id
+           AND user_post.assignment_type = 'PRIMARY'
+           AND user_post.is_current = 1
+        LEFT JOIN t_post main_post ON main_post.id = user_post.post_id
+        LEFT JOIN t_org section ON section.id = main_post.section_id
+        LEFT JOIN t_user_post support_relation
+            ON support_relation.user_id = u.id
+           AND support_relation.assignment_type = 'SUPPORT'
+           AND support_relation.is_current = 1
+        LEFT JOIN t_post support_post ON support_post.id = support_relation.post_id
+    </sql>
 
+    <select id="selectUserFullInfo" resultType="com.office.yancao.dto.UserFullInfoDTO">
+        <include refid="UserFullInfoSelect"/>
         WHERE u.id = #{userId}
-        GROUP BY u.id;
+        GROUP BY u.id, u.username, u.phone, u.employee_id, u.role, u.birthday
     </select>
 
+    <select id="selectUserClassFullInfo" resultType="com.office.yancao.dto.UserFullInfoDTO">
+        <include refid="UserFullInfoSelect"/>
+        WHERE u.status = 1
+          AND (
+              EXISTS(
+                  SELECT 1 FROM t_user requester
+                  WHERE requester.id = #{userId}
+                    AND requester.role = 'ADMIN'
+              )
+              OR EXISTS(
+                  SELECT 1
+                  FROM t_user_org requester_group
+                  WHERE requester_group.user_id = #{userId}
+                    AND requester_group.relation_type = 'management'
+                    AND requester_group.is_current = 1
+              )
+              OR EXISTS(
+                  SELECT 1
+                  FROM t_user_org requester_team
+                  JOIN t_org_role team_role ON team_role.id = requester_team.role_id
+                  JOIN t_user_org target_team
+                    ON target_team.org_id = requester_team.org_id
+                   AND target_team.relation_type = 'team'
+                   AND target_team.is_current = 1
+                  WHERE requester_team.user_id = #{userId}
+                    AND requester_team.relation_type = 'team'
+                    AND requester_team.is_current = 1
+                    AND target_team.user_id = u.id
+                    AND team_role.role_code IN ('TEAM_LEADER', 'DEPUTY_TEAM_LEADER')
+              )
+          )
+        <if test="username != null and username != ''">
+            AND u.username LIKE CONCAT('%', #{username}, '%')
+        </if>
+        GROUP BY u.id, u.username, u.phone, u.employee_id, u.role, u.birthday
+        ORDER BY u.id
+    </select>
 
-    <select id="selectAllUserByClass"
-            resultType="com.office.yancao.dto.UserFullInfoDTO">
+    <select id="selectPostOptions" resultType="com.office.yancao.dto.PostOptionDTO">
         SELECT
-            u.id            AS userId,
-            u.username      AS username,
-            u.phone         AS phone,
-            u.employee_id   AS employeeId,
-
-            -- 工段信息（和单人查询逻辑一致：取第一条，MAX聚合）
-            MAX(s.id)       AS sectionId,
-            MAX(s.org_name) AS sectionName,
-
-            -- 岗位信息（和单人查询逻辑一致：取第一条，MAX聚合）
-            MAX(up.line)    AS line,
-            MAX(p.id)       AS postId,
-            MAX(p.post_name) AS postName,
-            MAX(pp.post_name) AS supportName
-
-        FROM t_user u
-                 -- 核心：先筛选出甲班的用户（INNER JOIN确保只返回甲班人员）
-                 INNER JOIN (
-            -- 子查询：获取所有关联甲班的用户ID（去重，避免重复行）
-            SELECT DISTINCT uoc.user_id
-            FROM t_user_org uoc
-                     LEFT JOIN t_org c ON c.id = uoc.org_id
-            WHERE c.org_type = 'class'  -- 限定是班级类型
-              AND c.org_name = #{class}   -- 筛选甲班
-        ) AS class_user ON class_user.user_id = u.id
-
-            -- 以下关联逻辑和你单人查询完全一致
-                 LEFT JOIN t_user_org uos ON uos.user_id = u.id
-                 LEFT JOIN t_org s ON s.id = uos.org_id AND s.org_type = 'section'
-                 LEFT JOIN t_user_post up ON up.user_id = u.id
-                 LEFT JOIN t_post p ON p.id = up.post_id
-                 LEFT JOIN t_post pp ON pp.id = up.support_id
-
--- 按用户ID分组，确保每个人员只返回一行（和单人查询的GROUP BY逻辑一致）
-        GROUP BY u.id, u.username, u.phone, u.employee_id
+            post.id,
+            post.post_name AS postName,
+            post.line_scope AS lineScope,
+            post.section_id AS sectionId,
+            section.org_name AS sectionName
+        FROM t_post post
+        JOIN t_org section ON section.id = post.section_id
+        WHERE post.status = 1
+          AND section.status = 1
+        ORDER BY section.sort, section.id, post.id
     </select>
 
+    <insert id="insertUserPost">
+        INSERT INTO t_user_post
+            (user_id, post_id, assignment_type, line_code, is_current, start_date)
+        VALUES
+            (#{userId}, #{postId}, #{assignmentType}, #{lineCode}, 1, CURRENT_DATE)
+    </insert>
 
+    <delete id="deleteUserPosts">
+        DELETE FROM t_user_post WHERE user_id = #{userId}
+    </delete>
+
+    <select id="selectPostIdByNameAndSection" resultType="java.lang.Long">
+        SELECT id
+        FROM t_post
+        WHERE post_name = #{postName}
+          AND section_id = #{sectionId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectPostSectionId" resultType="java.lang.Long">
+        SELECT section_id
+        FROM t_post
+        WHERE id = #{postId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectPostLineScope" resultType="java.lang.String">
+        SELECT line_scope
+        FROM t_post
+        WHERE id = #{postId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <insert id="insertPost">
+        INSERT INTO t_post (post_code, post_name, line_scope, section_id, status)
+        VALUES (
+            CONCAT('POST_', UUID()),
+            #{postName},
+            #{lineScope},
+            #{sectionId},
+            1
+        )
+    </insert>
 
 </mapper>

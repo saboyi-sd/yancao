@@ -1,27 +1,29 @@
 package com.office.yancao.service.admin;
 
 import com.office.yancao.dto.admin.GenerateScheduleDTO;
+import com.office.yancao.dto.admin.ScheduleDaySaveDTO;
 import com.office.yancao.dto.admin.ShiftScheduleVO;
 import com.office.yancao.entity.admin.ShiftSchedule;
 import com.office.yancao.mapper.admin.ShiftScheduleMapper;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-
-import java.time.format.DateTimeFormatter;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
 
 @Service
+@RequiredArgsConstructor
+@Slf4j
 public class ScheduleService {
 
-    @Autowired
-    private ShiftScheduleMapper shiftScheduleMapper;
+    private final ShiftScheduleMapper shiftScheduleMapper;
 
     /**
      * 更新剩余排班
@@ -29,64 +31,30 @@ public class ScheduleService {
     @Transactional
     public void updateRemainingSchedule(GenerateScheduleDTO updateDTO) {
         String month = updateDTO.getMonth();
-        Integer startWeek = updateDTO.getStartWeek();
+        Integer startWeek = updateDTO.getStartWeek() == null ? 1 : updateDTO.getStartWeek();
+        String jiaShift = validateShiftType(updateDTO.getJiaShift(), "甲班");
+        String yiShift = validateShiftType(updateDTO.getYiShift(), "乙班");
 
-        System.out.println("更新剩余排班，月份：" + month + "，开始周：" + startWeek);
+        log.info("更新剩余排班，月份：{}，开始周：{}", month, startWeek);
 
-        // 1. 获取开始日期（从指定周的第一个周一开始）
+        YearMonth targetMonth = YearMonth.parse(month);
         LocalDate startDate = getStartDateOfNaturalWeek(month, startWeek);
-
-
-        // 2. 获取当前月的最后一天
         LocalDate endDateOfMonth = getEndDateOfMonth(month);
 
-        // 3. 获取完整周结束日期（可能包含下个月初）
-        LocalDate generateEndDate = getLastSundayOfMonth(endDateOfMonth);
+        if (startDate.isAfter(endDateOfMonth)) {
+            throw new IllegalArgumentException("起始周超出目标月份范围");
+        }
 
-        System.out.println("开始日期：" + startDate + "，结束日期：" + generateEndDate);
-
-        // 3. 删除从开始日期到月末的自动排班
-        deleteAutoSchedulesFromDate(startDate);
-
-        // 4. 生成新的排班数据（只到本月最后一天）
+        // 只替换目标范围内的自动排班，人工调整保持不变。
+        shiftScheduleMapper.deleteAutoByDateRange(startDate, endDateOfMonth);
         List<ShiftSchedule> newSchedules = generateRemainingSchedules(
-                month, startWeek, updateDTO.getJiaShift(), updateDTO.getYiShift(), startDate, generateEndDate);
-
-        // 6. 按月份分组数据
-        Map<String, List<ShiftSchedule>> schedulesByMonth = groupSchedulesByMonth(newSchedules);
-        // 7. 批量插入各月份的数据
-        for (Map.Entry<String, List<ShiftSchedule>> entry : schedulesByMonth.entrySet()) {
-            String scheduleMonth = entry.getKey();
-            List<ShiftSchedule> monthSchedules = entry.getValue();
-
-            if (!monthSchedules.isEmpty()) {
-                // 删除该月份对应日期的自动排班
-                deleteAutoSchedulesForMonth(scheduleMonth, monthSchedules);
-                // 插入新的排班数据
-                shiftScheduleMapper.batchInsert(monthSchedules);
-                System.out.println("保存" + scheduleMonth + "月份数据条数：" + monthSchedules.size());
-            }
+                targetMonth.toString(), startWeek, jiaShift, yiShift, startDate, endDateOfMonth);
+        if (!newSchedules.isEmpty()) {
+            shiftScheduleMapper.batchInsertAuto(newSchedules);
         }
 
-        System.out.println("生成排班数据条数：" + newSchedules.size());
+        log.info("生成排班数据条数：{}", newSchedules.size());
     }
-
-    /**
-     * 按月份分组排班数据
-     */
-    private Map<String, List<ShiftSchedule>> groupSchedulesByMonth(List<ShiftSchedule> schedules) {
-        Map<String, List<ShiftSchedule>> result = new HashMap<>();
-
-        for (ShiftSchedule schedule : schedules) {
-            LocalDate scheduleDate = schedule.getScheduleDate();
-            String monthKey = scheduleDate.format(DateTimeFormatter.ofPattern("yyyy-MM"));
-
-            result.computeIfAbsent(monthKey, k -> new ArrayList<>()).add(schedule);
-        }
-
-        return result;
-    }
-
 
     /**
      * 生成剩余时间的排班
@@ -108,7 +76,7 @@ public class ScheduleService {
                 currentWeekEnd = endDate;
             }
 
-            System.out.println("处理第" + currentWeekNumber + "周: " + currentWeekStart + " 到 " + currentWeekEnd);
+            log.debug("处理第{}周：{} 到 {}", currentWeekNumber, currentWeekStart, currentWeekEnd);
 
             // 生成当前周的所有排班（使用相同的班次配置）
             LocalDate currentDate = currentWeekStart;
@@ -127,34 +95,6 @@ public class ScheduleService {
         }
 
         return schedules;
-    }
-
-    /**
-     * 删除指定月份的自动排班数据
-     */
-    private void deleteAutoSchedulesForMonth(String month, List<ShiftSchedule> schedules) {
-        if (schedules.isEmpty()) {
-            return;
-        }
-
-        // 获取该月份数据的日期范围
-        LocalDate minDate = schedules.stream()
-                .map(ShiftSchedule::getScheduleDate)
-                .min(LocalDate::compareTo)
-                .orElse(null);
-        LocalDate maxDate = schedules.stream()
-                .map(ShiftSchedule::getScheduleDate)
-                .max(LocalDate::compareTo)
-                .orElse(null);
-
-        if (minDate != null && maxDate != null) {
-            // 删除该日期范围内的自动排班
-            List<ShiftSchedule> autoSchedules = shiftScheduleMapper.selectByDateRange(minDate, maxDate);
-            for (ShiftSchedule schedule : autoSchedules) {
-                shiftScheduleMapper.deleteById(schedule.getId());
-            }
-            System.out.println("删除" + month + "月份自动排班数据条数：" + autoSchedules.size());
-        }
     }
 
     /**
@@ -339,9 +279,9 @@ public class ScheduleService {
         // 计算当月第一个周一的日期
         LocalDate firstMonday = getFirstMondayOfMonth(firstDay);
 
-        // 第1周的开始日期就是第一个周一
+        // 前端将第一个周一之前的日期也归入第1周。
         if (weekOfMonth == 1) {
-            return firstMonday;
+            return firstDay;
         }
         // 其他周：第一个周一 + (周数-1) * 7天
         return firstMonday.plusWeeks(weekOfMonth - 1);
@@ -391,17 +331,6 @@ public class ScheduleService {
     }
 
     /**
-     * 删除从指定日期开始的自动排班
-     */
-    private void deleteAutoSchedulesFromDate(LocalDate startDate) {
-        // 临时实现：先查询再删除
-        List<ShiftSchedule> autoSchedules = shiftScheduleMapper.selectAutoFromDate(startDate.toString());
-        for (ShiftSchedule schedule : autoSchedules) {
-            shiftScheduleMapper.deleteById(schedule.getId());
-        }
-    }
-
-    /**
      * 创建排班记录
      */
     private ShiftSchedule createSchedule(LocalDate date, String team, String shiftType, boolean isManual) {
@@ -414,20 +343,23 @@ public class ScheduleService {
     }
 
     /**
-     * 生成月度排班数据（只从第一个周一开始）
+     * 生成当前月份排班数据。
      */
+    @Transactional
     public void generateMonthlySchedules() {
-        // 获取当前日期
-        LocalDate today = LocalDate.now();
+        generateMonthlySchedules(YearMonth.now().toString());
+    }
 
-        // 上个月
-        LocalDate lastMonth = today.minusMonths(1);
-        String lastMonthStr = lastMonth.format(DateTimeFormatter.ofPattern("yyyy-MM"));
-        // 本月
-        String currentMonthStr = today.format(DateTimeFormatter.ofPattern("yyyy-MM"));
+    /**
+     * 生成指定月份的排班。
+     */
+    @Transactional
+    public void generateMonthlySchedules(String month) {
+        YearMonth targetMonth = YearMonth.parse(month);
+        YearMonth lastMonth = targetMonth.minusMonths(1);
 
         // 获取上个月最后一天
-        LocalDate lastDayOfLastMonth = lastMonth.withDayOfMonth(lastMonth.lengthOfMonth());
+        LocalDate lastDayOfLastMonth = lastMonth.atEndOfMonth();
 
         // 查询上个月最后一天的排班
         List<ShiftSchedule> lastDaySchedules = shiftScheduleMapper.selectByDateRange(lastDayOfLastMonth, lastDayOfLastMonth);
@@ -459,7 +391,7 @@ public class ScheduleService {
 
         // 构建DTO
         GenerateScheduleDTO dto = new GenerateScheduleDTO();
-        dto.setMonth(currentMonthStr);
+        dto.setMonth(targetMonth.toString());
         dto.setStartWeek(1);
         dto.setJiaShift(jiaShift);
         dto.setYiShift(yiShift);
@@ -467,6 +399,42 @@ public class ScheduleService {
         // 调用更新剩余排班方法，从第1周开始，这样会重新生成整个月的自动排班
         updateRemainingSchedule(dto);
 
+    }
+
+    /**
+     * 批量保存页面中的排班数据。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int saveSchedules(List<ScheduleDaySaveDTO> days) {
+        if (days == null || days.isEmpty()) {
+            throw new IllegalArgumentException("排班数据不能为空");
+        }
+
+        List<ShiftSchedule> records = new ArrayList<>();
+        for (ScheduleDaySaveDTO day : days) {
+            if (day.getDate() == null) {
+                throw new IllegalArgumentException("排班日期不能为空");
+            }
+            String jiaShift = validateShiftType(day.getJiaShift(), "甲班");
+            String yiShift = validateShiftType(day.getYiShift(), "乙班");
+
+            ShiftSchedule jia = createSchedule(day.getDate(), "JIA", jiaShift,
+                    Boolean.TRUE.equals(day.getJiaManual()));
+            ShiftSchedule yi = createSchedule(day.getDate(), "YI", yiShift,
+                    Boolean.TRUE.equals(day.getYiManual()));
+            records.add(jia);
+            records.add(yi);
+        }
+
+        shiftScheduleMapper.batchUpsert(records);
+        return records.size();
+    }
+
+    private String validateShiftType(String shiftType, String teamName) {
+        if (!"DAY".equals(shiftType) && !"MID".equals(shiftType)) {
+            throw new IllegalArgumentException(teamName + "班次只能为DAY或MID");
+        }
+        return shiftType;
     }
 
     /**
@@ -486,9 +454,14 @@ public class ScheduleService {
             // 更新现有记录
             existingSchedule.setShiftType(shiftType);
             existingSchedule.setManual(manual != null ? manual : true);
-            shiftScheduleMapper.upsertManual(existingSchedule);
+            shiftScheduleMapper.upsert(existingSchedule);
+        } else {
+            ShiftSchedule newSchedule = createSchedule(scheduleDate, team, shiftType,
+                    manual != null ? manual : true);
+            shiftScheduleMapper.upsert(newSchedule);
         }
 
-        System.out.println("更新单日排班: " + scheduleDate + " " + team + "班 -> " + shiftType);
+        log.info("更新单日排班：{} {}班 -> {}，manual={}",
+                scheduleDate, team, shiftType, manual);
     }
 }

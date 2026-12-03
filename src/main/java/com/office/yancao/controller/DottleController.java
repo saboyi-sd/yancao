@@ -8,7 +8,7 @@ import com.office.yancao.entity.DottleBatch;
 import com.office.yancao.entity.DottleOperation;
 import com.office.yancao.service.DottleBatchService;
 import com.office.yancao.untils.Result;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,19 +16,47 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/dottle")
+@RequiredArgsConstructor
 public class DottleController {
 
-    @Autowired
-    private DottleBatchService dottleBatchService;
+    private final DottleBatchService dottleBatchService;
 
     /**
      * 接收残烟丝
      */
     @PostMapping("/save")
     public Result<Long> saveBatch(@RequestBody ReceiveDottleDTO receiveDottleDTO) {
-        System.out.println(receiveDottleDTO.getTotalBags());
-        dottleBatchService.receiveTobacco(receiveDottleDTO);
-        return Result.success(); // ✅ 返回成功 + 数据
+        try {
+            return Result.success(dottleBatchService.receiveTobacco(receiveDottleDTO));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+    }
+
+    /**
+     * 修改残烟丝接收信息
+     */
+    @PutMapping("/{id}")
+    public Result<Long> updateBatch(@PathVariable Long id,
+                                    @RequestBody ReceiveDottleDTO receiveDottleDTO) {
+        try {
+            return Result.success(dottleBatchService.updateBatch(id, receiveDottleDTO));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+    }
+
+    /**
+     * 删除批次及其操作记录
+     */
+    @DeleteMapping("/{id}")
+    public Result<Void> deleteBatch(@PathVariable Long id) {
+        try {
+            dottleBatchService.deleteBatch(id);
+            return Result.success();
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
     }
 
     /**

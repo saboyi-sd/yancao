@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.WorkOrderMapper">
+
+    <sql id="WorkOrderColumns">
+        id, batch_no, brand, line_code, production_date, shift_type, team_code,
+        class_id, created_by, status, yield, number, remark, images,
+        is_deleted, deleted_by, deleted_time, version,
+        create_time, update_time
+    </sql>
+
+    <sql id="TaskColumns">
+        id, work_order_id, segment_code, segment_name, section_type_id, page_path,
+        required_count, data_count, assigned_team_code, assigned_shift_date, assigned_shift_type,
+        status, current_step, operator_id, operator_time, section_leader_id,
+        section_leader_time, follower_id, follower_time, workshop_verifier_id,
+        workshop_time, version, create_time, update_time
+    </sql>
+
+    <select id="selectById" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE id = #{id}
+          AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectByBatchNo" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE batch_no = #{batchNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectOrdersForTeam" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT DISTINCT wo.id, wo.batch_no, wo.brand, wo.line_code, wo.production_date,
+               wo.shift_type, wo.team_code, wo.class_id, wo.created_by, wo.status,
+               wo.yield, wo.number, wo.remark, wo.images, wo.version, wo.create_time,
+               wo.update_time, wo.is_deleted, wo.deleted_by, wo.deleted_time
+        FROM work_order wo
+        WHERE wo.status &lt;&gt; 'COMPLETED'
+          AND wo.is_deleted = 0
+          AND (
+              (wo.team_code = #{teamCode}
+               AND wo.production_date = #{productionDate}
+               AND wo.shift_type = #{shiftType})
+              OR EXISTS (
+                  SELECT 1
+                  FROM shift_handover handover
+                  WHERE handover.work_order_id = wo.id
+                    AND handover.status = 'WAITING_INCOMING_CONFIRM'
+                    AND handover.to_team_code = #{teamCode}
+                    AND handover.to_shift_date = #{productionDate}
+                    AND handover.to_shift_type = #{shiftType}
+              )
+          )
+        ORDER BY wo.create_time DESC
+    </select>
+
+    <select id="selectOrdersForSections" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT DISTINCT wo.id, wo.batch_no, wo.brand, wo.line_code, wo.production_date,
+               wo.shift_type, wo.team_code, wo.class_id, wo.created_by, wo.status,
+               wo.yield, wo.number, wo.remark, wo.images, wo.version, wo.create_time,
+               wo.update_time, wo.is_deleted, wo.deleted_by, wo.deleted_time
+        FROM work_order wo
+        JOIN work_order_task task ON task.work_order_id = wo.id
+        WHERE wo.status &lt;&gt; 'COMPLETED'
+          AND wo.is_deleted = 0
+          AND task.section_type_id IN
+          <foreach collection="sectionIds" item="sectionId" open="(" separator="," close=")">
+              #{sectionId}
+          </foreach>
+          AND wo.production_date &gt;= DATE_SUB(#{date}, INTERVAL 1 DAY)
+        ORDER BY wo.create_time DESC
+    </select>
+
+    <select id="selectActiveForWorkshop" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE status &lt;&gt; 'COMPLETED'
+          AND is_deleted = 0
+          AND production_date &gt;= DATE_SUB(#{date}, INTERVAL 1 DAY)
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectAllActive" resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE status &lt;&gt; 'COMPLETED'
+          AND is_deleted = 0
+          AND production_date &gt;= DATE_SUB(#{date}, INTERVAL 1 DAY)
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insertWorkOrder" parameterType="com.office.yancao.entity.WorkOrder"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO work_order
+            (batch_no, brand, line_code, production_date, shift_type, team_code,
+             class_id, created_by, status, yield, number, remark, images, version)
+        VALUES
+            (#{batchNo}, #{brand}, #{lineCode}, #{productionDate}, #{shiftType},
+             #{teamCode}, #{classId}, #{createdBy}, #{status}, #{yield}, #{number},
+             #{remark}, #{images}, #{version})
+    </insert>
+
+    <select id="selectAdminPage" parameterType="com.office.yancao.dto.admin.AdminWorkOrderQueryDTO"
+            resultType="com.office.yancao.entity.WorkOrder">
+        SELECT <include refid="WorkOrderColumns"/>
+        FROM work_order
+        WHERE is_deleted = 0
+        <if test="batchNo != null and batchNo != ''">
+            AND batch_no LIKE CONCAT('%', #{batchNo}, '%')
+        </if>
+        <if test="brand != null and brand != ''">
+            AND brand LIKE CONCAT('%', #{brand}, '%')
+        </if>
+        <if test="lineCode != null and lineCode != ''">
+            AND line_code = #{lineCode}
+        </if>
+        <if test="teamCode != null and teamCode != ''">
+            AND team_code = #{teamCode}
+        </if>
+        <if test="shiftType != null and shiftType != ''">
+            AND shift_type = #{shiftType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="startDate != null">
+            AND production_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND production_date &lt;= #{endDate}
+        </if>
+        ORDER BY production_date DESC, create_time DESC, id DESC
+    </select>
+
+    <update id="updateAdminWorkOrder" parameterType="com.office.yancao.entity.WorkOrder">
+        UPDATE work_order
+        SET batch_no = #{batchNo},
+            brand = #{brand},
+            line_code = #{lineCode},
+            production_date = #{productionDate},
+            shift_type = #{shiftType},
+            team_code = #{teamCode},
+            class_id = #{classId},
+            status = #{status},
+            number = #{number},
+            yield = #{yield},
+            remark = #{remark},
+            images = #{images},
+            version = version + 1
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <update id="updatePendingTaskAssignmentByAdmin">
+        UPDATE work_order_task
+        SET assigned_team_code = #{teamCode},
+            assigned_shift_date = #{productionDate},
+            assigned_shift_type = #{shiftType},
+            version = version + 1
+        WHERE work_order_id = #{orderId}
+          AND status &lt;&gt; 'COMPLETED'
+    </update>
+
+    <update id="softDelete">
+        UPDATE work_order
+        SET is_deleted = 1,
+            deleted_by = #{deletedBy},
+            deleted_time = NOW(),
+            version = version + 1
+        WHERE id = #{orderId}
+          AND is_deleted = 0
+    </update>
+
+    <update id="updateOrderAssignment">
+        UPDATE work_order
+        SET team_code = #{teamCode},
+            production_date = #{productionDate},
+            shift_type = #{shiftType},
+            version = version + 1
+        WHERE id = #{orderId}
+    </update>
+
+    <update id="markOrderCompleted">
+        UPDATE work_order
+        SET status = 'COMPLETED',
+            version = version + 1
+        WHERE id = #{orderId}
+    </update>
+
+    <select id="countIncompleteTasks" resultType="int">
+        SELECT COUNT(*)
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+          AND status &lt;&gt; 'COMPLETED'
+    </select>
+
+    <select id="selectTasksByOrder" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+        ORDER BY id
+    </select>
+
+    <select id="selectTasksByOrderAndSections" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+          AND section_type_id IN
+          <foreach collection="sectionIds" item="sectionId" open="(" separator="," close=")">
+              #{sectionId}
+          </foreach>
+        ORDER BY id
+    </select>
+
+    <select id="selectTasksByOrderAndTeam" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+          AND assigned_team_code = #{teamCode}
+          AND assigned_shift_date = #{shiftDate}
+          AND assigned_shift_type = #{shiftType}
+        ORDER BY id
+    </select>
+
+    <select id="selectTaskByOrderAndSegmentForUpdate" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+          AND segment_code = #{segmentCode}
+        FOR UPDATE
+    </select>
+
+    <select id="selectTaskById" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insertTask" parameterType="com.office.yancao.entity.WorkOrderTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO work_order_task
+            (work_order_id, segment_code, segment_name, section_type_id, page_path,
+             required_count, data_count, assigned_team_code, assigned_shift_date, assigned_shift_type,
+             status, current_step, version)
+        VALUES
+            (#{workOrderId}, #{segmentCode}, #{segmentName}, #{sectionTypeId}, #{pagePath},
+             #{requiredCount}, #{dataCount}, #{assignedTeamCode}, #{assignedShiftDate}, #{assignedShiftType},
+             #{status}, #{currentStep}, #{version})
+    </insert>
+
+    <update id="updateTaskOperator">
+        UPDATE work_order_task
+        SET status = 'OPERATOR_SUBMITTED',
+            current_step = 'OPERATOR_SUBMITTED',
+            assigned_team_code = #{teamCode},
+            assigned_shift_date = #{shiftDate},
+            assigned_shift_type = #{shiftType},
+            data_count = #{dataCount},
+            operator_id = #{operatorId},
+            operator_time = NOW(),
+            section_leader_id = NULL,
+            section_leader_time = NULL,
+            follower_id = NULL,
+            follower_time = NULL,
+            workshop_verifier_id = NULL,
+            workshop_time = NULL,
+            version = version + 1
+        WHERE id = #{taskId}
+          AND version = #{version}
+          AND status IN ('PENDING', 'OPERATOR_SUBMITTED', 'EXCEPTION', 'SECTION_APPROVED')
+    </update>
+
+    <update id="updateTaskSectionApproved">
+        UPDATE work_order_task
+        SET status = 'SECTION_APPROVED',
+            current_step = 'SECTION_APPROVED',
+            section_leader_id = #{approverId},
+            section_leader_time = NOW(),
+            version = version + 1
+        WHERE id = #{taskId}
+          AND version = #{version}
+          AND status = 'OPERATOR_SUBMITTED'
+    </update>
+
+    <update id="updateTaskFollowerVerified">
+        UPDATE work_order_task
+        SET status = 'FOLLOWER_VERIFIED',
+            current_step = 'FOLLOWER_VERIFIED',
+            follower_id = #{approverId},
+            follower_time = NOW(),
+            version = version + 1
+        WHERE id = #{taskId}
+          AND version = #{version}
+          AND status = 'SECTION_APPROVED'
+    </update>
+
+    <update id="updateTaskWorkshopVerified">
+        UPDATE work_order_task
+        SET status = 'COMPLETED',
+            current_step = 'COMPLETED',
+            workshop_verifier_id = #{approverId},
+            workshop_time = NOW(),
+            version = version + 1
+        WHERE id = #{taskId}
+          AND version = #{version}
+          AND status = 'FOLLOWER_VERIFIED'
+    </update>
+
+    <update id="updateTaskException">
+        UPDATE work_order_task
+        SET status = 'EXCEPTION',
+            current_step = #{currentStep},
+            version = version + 1
+        WHERE id = #{taskId}
+          AND version = #{version}
+          AND status &lt;&gt; 'COMPLETED'
+    </update>
+
+    <select id="selectPendingTasksForHandover" resultType="com.office.yancao.entity.WorkOrderTask">
+        SELECT <include refid="TaskColumns"/>
+        FROM work_order_task
+        WHERE work_order_id = #{workOrderId}
+          AND status IN ('PENDING', 'OPERATOR_SUBMITTED', 'SECTION_APPROVED', 'EXCEPTION')
+        ORDER BY id
+    </select>
+
+    <update id="transferPendingTasks">
+        UPDATE work_order_task
+        SET assigned_team_code = #{teamCode},
+            assigned_shift_date = #{shiftDate},
+            assigned_shift_type = #{shiftType},
+            version = version + 1
+        WHERE work_order_id = #{workOrderId}
+          AND status IN ('PENDING', 'OPERATOR_SUBMITTED', 'SECTION_APPROVED', 'EXCEPTION')
+    </update>
+
+    <insert id="insertVerificationRecord">
+        INSERT INTO verification_record
+            (work_order_id, task_id, action_code, step_code, operator_id, operator_name,
+             team_code, shift_date, shift_type, result_json, remark)
+        VALUES
+            (#{workOrderId}, #{taskId}, #{actionCode}, #{stepCode}, #{operatorId},
+             #{operatorName}, #{teamCode}, #{shiftDate}, #{shiftType}, #{resultJson}, #{remark})
+    </insert>
+
+    <select id="selectPendingHandoverByOrder" resultType="com.office.yancao.entity.ShiftHandover">
+        SELECT id, work_order_id, from_team_code, to_team_code, from_shift_date,
+               from_shift_type, to_shift_date, to_shift_type, status, snapshot_json,
+               initiated_by, initiated_time, confirmed_by, confirmed_time, remark,
+               create_time, update_time
+        FROM shift_handover
+        WHERE work_order_id = #{workOrderId}
+          AND status = 'WAITING_INCOMING_CONFIRM'
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPendingHandoverForIncoming" resultType="com.office.yancao.entity.ShiftHandover">
+        SELECT id, work_order_id, from_team_code, to_team_code, from_shift_date,
+               from_shift_type, to_shift_date, to_shift_type, status, snapshot_json,
+               initiated_by, initiated_time, confirmed_by, confirmed_time, remark,
+               create_time, update_time
+        FROM shift_handover
+        WHERE work_order_id = #{workOrderId}
+          AND status = 'WAITING_INCOMING_CONFIRM'
+          AND to_team_code = #{teamCode}
+          AND to_shift_date = #{shiftDate}
+          AND to_shift_type = #{shiftType}
+        LIMIT 1
+    </select>
+
+    <insert id="insertHandover" parameterType="com.office.yancao.entity.ShiftHandover"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO shift_handover
+            (work_order_id, from_team_code, to_team_code, from_shift_date,
+             from_shift_type, to_shift_date, to_shift_type, status, snapshot_json,
+             initiated_by, initiated_time, remark)
+        VALUES
+            (#{workOrderId}, #{fromTeamCode}, #{toTeamCode}, #{fromShiftDate},
+             #{fromShiftType}, #{toShiftDate}, #{toShiftType}, #{status}, #{snapshotJson},
+             #{initiatedBy}, NOW(), #{remark})
+    </insert>
+
+    <update id="confirmHandover">
+        UPDATE shift_handover
+        SET status = 'CONFIRMED',
+            confirmed_by = #{confirmedBy},
+            confirmed_time = NOW(),
+            remark = CONCAT(COALESCE(remark, ''), COALESCE(#{remark}, ''))
+        WHERE id = #{handoverId}
+          AND status = 'WAITING_INCOMING_CONFIRM'
+    </update>
+
+    <update id="rejectHandover">
+        UPDATE shift_handover
+        SET status = 'REJECTED',
+            confirmed_by = #{confirmedBy},
+            confirmed_time = NOW(),
+            remark = CONCAT(COALESCE(remark, ''), COALESCE(#{remark}, ''))
+        WHERE id = #{handoverId}
+          AND status = 'WAITING_INCOMING_CONFIRM'
+    </update>
+
+    <select id="selectHandoversByOrder" resultType="com.office.yancao.entity.ShiftHandover">
+        SELECT id, work_order_id, from_team_code, to_team_code, from_shift_date,
+               from_shift_type, to_shift_date, to_shift_type, status, snapshot_json,
+               initiated_by, initiated_time, confirmed_by, confirmed_time, remark,
+               create_time, update_time
+        FROM shift_handover
+        WHERE work_order_id = #{workOrderId}
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectTeamOrgIdByCode" resultType="java.lang.Long">
+        SELECT id
+        FROM t_org
+        WHERE org_type = 'team'
+          AND (
+              org_code = #{teamCode}
+              OR org_code = CONCAT('TEAM_', #{teamCode})
+          )
+        LIMIT 1
+    </select>
+
+    <select id="selectTeamOrgIdByUserId" resultType="java.lang.Long">
+        SELECT team.id
+        FROM t_user_org user_org
+        JOIN t_org team ON team.id = user_org.org_id
+        WHERE user_org.user_id = #{userId}
+          AND user_org.relation_type = 'team'
+          AND user_org.is_current = 1
+        ORDER BY user_org.id
+        LIMIT 1
+    </select>
+
+    <select id="selectTeamCodeByUserId" resultType="java.lang.String">
+        SELECT CASE
+                   WHEN team.org_code = 'TEAM_JIA' THEN 'JIA'
+                   WHEN team.org_code = 'TEAM_YI' THEN 'YI'
+                   ELSE team.org_name
+               END
+        FROM t_user_org user_org
+        JOIN t_org team ON team.id = user_org.org_id
+        WHERE user_org.user_id = #{userId}
+          AND user_org.relation_type = 'team'
+          AND user_org.is_current = 1
+        ORDER BY user_org.id
+        LIMIT 1
+    </select>
+
+    <select id="selectTeamRoleCodeByUserId" resultType="java.lang.String">
+        SELECT role.role_code
+        FROM t_user_org user_org
+        JOIN t_org_role role ON role.id = user_org.role_id
+        WHERE user_org.user_id = #{userId}
+          AND user_org.relation_type = 'team'
+          AND user_org.is_current = 1
+        ORDER BY user_org.id
+        LIMIT 1
+    </select>
+
+    <select id="selectTeamCodeByOrgId" resultType="java.lang.String">
+        SELECT CASE
+                   WHEN org_code = 'TEAM_JIA' THEN 'JIA'
+                   WHEN org_code = 'TEAM_YI' THEN 'YI'
+                   ELSE org_name
+               END
+        FROM t_org
+        WHERE id = #{orgId}
+          AND org_type = 'team'
+        LIMIT 1
+    </select>
+
+    <select id="selectSectionIdsByUserId" resultType="java.lang.Long">
+        SELECT DISTINCT section_type.id
+        FROM t_user_post user_post
+        JOIN t_post post ON post.id = user_post.post_id
+        JOIN t_org section_org ON section_org.id = post.section_id
+        JOIN section_type section_type ON section_type.section_name = section_org.org_name
+        WHERE user_post.user_id = #{userId}
+          AND user_post.is_current = 1
+          AND post.status = 1
+        ORDER BY section_type.id
+    </select>
+
+    <select id="selectPostNamesByUserId" resultType="java.lang.String">
+        SELECT DISTINCT post.post_name
+        FROM t_user_post user_post
+        JOIN t_post post ON post.id = user_post.post_id
+        WHERE user_post.user_id = #{userId}
+          AND user_post.is_current = 1
+          AND post.status = 1
+        ORDER BY post.post_name
+    </select>
+
+    <select id="selectUserPostAssignments" resultType="com.office.yancao.dto.UserPostAssignmentDTO">
+        SELECT
+            post.post_name AS postName,
+            user_post.line_code AS lineCode,
+            user_post.assignment_type AS assignmentType
+        FROM t_user_post user_post
+        JOIN t_post post ON post.id = user_post.post_id
+        WHERE user_post.user_id = #{userId}
+          AND user_post.is_current = 1
+          AND post.status = 1
+        ORDER BY user_post.id
+    </select>
+
+
+    <insert id="insertLegacyVerificationData">
+        INSERT INTO verification_data
+            (batch_id, brand, segment, verification_result, data_count, operator_id, verified_time)
+        VALUES
+            (#{batchId}, #{brand}, #{segment}, #{verificationResult}, #{dataCount}, #{operatorId}, NOW())
+    </insert>
+
+</mapper>

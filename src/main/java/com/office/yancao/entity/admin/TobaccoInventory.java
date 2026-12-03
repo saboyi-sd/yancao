@@ -14,6 +14,8 @@ public class TobaccoInventory {
     private LocalDate date;
 
     private String shift;
+    private Long classId;
+    private String className;
 
     private Integer incomingLarge;
     private Integer incomingSmall;

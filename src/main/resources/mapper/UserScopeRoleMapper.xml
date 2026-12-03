@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.UserScopeRoleMapper">
+    <select id="selectActiveByUser" resultType="com.office.yancao.entity.UserScopeRole">
+        SELECT id, user_id, role_code, scope_type, scope_id, is_active, start_date, end_date
+        FROM user_scope_role
+        WHERE user_id = #{userId}
+          AND is_active = 1
+          AND (start_date IS NULL OR start_date &lt;= #{date})
+          AND (end_date IS NULL OR end_date &gt;= #{date})
+        ORDER BY role_code, scope_type, scope_id
+    </select>
+
+    <select id="countActive" resultType="int">
+        SELECT COUNT(*)
+        FROM user_scope_role
+        WHERE user_id = #{userId}
+          AND role_code = #{roleCode}
+          AND scope_type = #{scopeType}
+          AND scope_id = #{scopeId}
+          AND is_active = 1
+          AND (start_date IS NULL OR start_date &lt;= #{date})
+          AND (end_date IS NULL OR end_date &gt;= #{date})
+    </select>
+
+    <insert id="upsert" parameterType="com.office.yancao.entity.UserScopeRole"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_scope_role
+            (user_id, role_code, scope_type, scope_id, is_active, start_date, end_date)
+        VALUES
+            (#{userId}, #{roleCode}, #{scopeType}, #{scopeId}, #{isActive}, #{startDate}, #{endDate})
+        ON DUPLICATE KEY UPDATE
+            is_active = VALUES(is_active),
+            start_date = VALUES(start_date),
+            end_date = VALUES(end_date),
+            id = LAST_INSERT_ID(id)
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM user_scope_role WHERE id = #{id}
+    </delete>
+
+    <select id="selectAll" resultType="com.office.yancao.entity.UserScopeRole">
+        SELECT id, user_id, role_code, scope_type, scope_id, is_active, start_date, end_date
+        FROM user_scope_role
+        ORDER BY user_id, role_code, scope_type, scope_id
+    </select>
+
+    <select id="selectSectionOptions" resultType="java.util.Map">
+        SELECT id AS scopeId, section_name AS scopeName
+        FROM section_type
+        ORDER BY id
+    </select>
+
+    <select id="selectTeamOptions" resultType="java.util.Map">
+        SELECT id AS scopeId, org_name AS scopeName
+        FROM t_org
+        WHERE org_type = 'team'
+          AND status = 1
+        ORDER BY sort, id
+    </select>
+</mapper>

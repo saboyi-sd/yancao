@@ -13,4 +13,13 @@
         FROM position_line_rule
         WHERE position_id = #{positionId}
     </select>
+
+    <select id="selectDistinctAllowedLines" resultType="java.lang.String">
+        SELECT DISTINCT allowed_line
+        FROM position_line_rule
+        WHERE allowed_line IS NOT NULL
+          AND allowed_line != '*'
+          AND allowed_line != ''
+        ORDER BY FIELD(allowed_line, '叶A', '叶B', '丝A', '丝B/C', '梗线'), allowed_line
+    </select>
 </mapper>

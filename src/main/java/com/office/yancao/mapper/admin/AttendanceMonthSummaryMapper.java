@@ -1,14 +1,16 @@
 package com.office.yancao.mapper.admin;
 
+import com.office.yancao.entity.admin.AttendanceMonthSummary;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import java.time.LocalDate;
+import java.util.List;
 
 @Mapper
 public interface AttendanceMonthSummaryMapper {
 
-    void deleteByMonth(@Param("yearMonths") String yearMonths);
+    int deleteByTeamAndMonth(@Param("teamId") Long teamId,
+                             @Param("yearMonths") String yearMonths);
 
-    void insertByMonth(@Param("yearMonths") String yearMonths);
+    int insertBatch(@Param("list") List<AttendanceMonthSummary> list);
 }

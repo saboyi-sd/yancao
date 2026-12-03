@@ -4,7 +4,21 @@
 
     <select id="selectBatchList" resultType="com.office.yancao.entity.DottleBatch">
         SELECT
-        tb.*,
+        tb.id,
+        tb.batch_id,
+        tb.brand_id,
+        tb.receive_date,
+        tb.expire_date,
+        tb.total_bags,
+        tb.total_weight,
+        tb.remaining_bags,
+        tb.remaining_weight,
+        tb.status,
+        tb.days_remaining,
+        tb.shift_type,
+        tb.operator,
+        tb.create_time,
+        tb.update_time,
         tbr.grade_name AS brandName
         FROM dottle_batch tb
         LEFT JOIN tobacco_grade_table tbr ON tb.brand_id = tbr.batch_number
@@ -51,32 +65,91 @@
                #{shiftType},#{operator},#{createTime},#{updateTime} )
     </insert>
 
+    <select id="selectByIdForUpdate" resultType="com.office.yancao.entity.DottleBatch">
+        SELECT
+            id,
+            batch_id,
+            brand_id,
+            receive_date,
+            expire_date,
+            total_bags,
+            total_weight,
+            remaining_bags,
+            remaining_weight,
+            status,
+            days_remaining,
+            shift_type,
+            operator,
+            create_time,
+            update_time
+        FROM dottle_batch
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="update" parameterType="com.office.yancao.entity.DottleBatch">
+        UPDATE dottle_batch
+        SET batch_id = #{batchId},
+            brand_id = #{brandId},
+            receive_date = #{receiveDate},
+            expire_date = #{expireDate},
+            total_bags = #{totalBags},
+            total_weight = #{totalWeight},
+            remaining_bags = #{remainingBags},
+            remaining_weight = #{remainingWeight},
+            status = #{status},
+            days_remaining = #{daysRemaining},
+            shift_type = #{shiftType},
+            operator = #{operator},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM dottle_batch
+        WHERE id = #{id}
+    </delete>
+
     <!-- 查询批次列表 -->
     <select id="queryAdminBatch" parameterType="map" resultType="com.office.yancao.entity.DottleBatch">
         SELECT
-        *,
+        tb.id,
+        tb.batch_id,
+        tb.brand_id,
+        tb.receive_date,
+        tb.expire_date,
+        tb.total_bags,
+        tb.total_weight,
+        tb.remaining_bags,
+        tb.remaining_weight,
+        tb.status,
+        tb.days_remaining,
+        tb.shift_type,
+        tb.operator,
+        tb.create_time,
+        tb.update_time,
         tbr.grade_name AS brandName
-        FROM dottle_batch
-        LEFT JOIN tobacco_grade_table tbr ON brand_id = tbr.batch_number
+        FROM dottle_batch tb
+        LEFT JOIN tobacco_grade_table tbr ON tb.brand_id = tbr.batch_number
         <where>
             <if test="brandId != null and brandId != ''">
-                AND brand_id = #{brandId}
+                AND tb.brand_id = #{brandId}
             </if>
             <if test="status != null and status != ''">
-                AND status = #{status}
+                AND tb.status = #{status}
             </if>
         </where>
         <choose>
             <when test="sortField != null and sortField != ''">
                 ORDER BY
                 <choose>
-                    <when test="sortField == 'receive_date'">receive_date</when>
+                    <when test="sortField == 'receive_date'">tb.receive_date</when>
                     <when test="sortField == 'days_remaining'">
-                        DATEDIFF(expire_date, NOW())
+                        DATEDIFF(tb.expire_date, NOW())
                     </when>
-                    <when test="sortField == 'remaining_bags'">remaining_bags</when>
-                    <when test="sortField == 'remaining_weight'">remaining_weight</when>
-                    <otherwise>create_time</otherwise>
+                    <when test="sortField == 'remaining_bags'">tb.remaining_bags</when>
+                    <when test="sortField == 'remaining_weight'">tb.remaining_weight</when>
+                    <otherwise>tb.create_time</otherwise>
                 </choose>
                 <choose>
                     <when test="sortOrder == 'asc'">ASC</when>
@@ -84,7 +157,7 @@
                 </choose>
             </when>
             <otherwise>
-                ORDER BY create_time DESC
+                ORDER BY tb.create_time DESC
             </otherwise>
         </choose>
     </select>

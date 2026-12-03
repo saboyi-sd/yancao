@@ -5,22 +5,20 @@ import com.github.pagehelper.PageInfo;
 import com.office.yancao.dto.LoginDTO;
 import com.office.yancao.dto.UserFullInfoDTO;
 import com.office.yancao.dto.admin.UserQuery;
-import com.office.yancao.entity.UserInfo;
 import com.office.yancao.service.UserInfoService;
-import com.office.yancao.service.UserService;
 import com.office.yancao.untils.Result;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/userInfo")
+@RequiredArgsConstructor
 public class UserInfoController {
 
-    @Autowired
-    private UserInfoService userService;
+    private final UserInfoService userService;
 
     /**
      * 更新后用户登录接口
@@ -30,21 +28,29 @@ public class UserInfoController {
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody LoginDTO loginDTO){
         Map<String, Object> byUsername = userService.findByUsername(loginDTO);
-        if (byUsername.get("code") == "200") {
+        if (Objects.equals("200", byUsername.get("code"))) {
             return Result.success(byUsername);
         }else {
-            return Result.fail("用户密码或密码错误");
+            return Result.fail(resolveCode(byUsername), String.valueOf(byUsername.get("msg")));
+        }
+    }
+
+    private int resolveCode(Map<String, Object> result) {
+        try {
+            return Integer.parseInt(String.valueOf(result.get("code")));
+        } catch (NumberFormatException e) {
+            return 500;
         }
     }
 
     /**
      * 查询所有班级用户
      */
-    @GetMapping("/getUserByClass")
-    public Result<List<UserFullInfoDTO>> getUserByClass(){
-        List<UserFullInfoDTO> shifts = userService.getUserByClass("甲班");
-        return Result.success(shifts);
-    }
+//    @GetMapping("/getUserByClass")
+//    public Result<List<UserFullInfoDTO>> getUserByClass(){
+//        List<UserFullInfoDTO> shifts = userService.getUserByClass("甲班");
+//        return Result.success(shifts);
+//    }
 
     /**
      * 分页查询所有班级用户

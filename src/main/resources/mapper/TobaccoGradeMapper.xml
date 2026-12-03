@@ -14,6 +14,7 @@
     <select id="findAll" resultMap="TobaccoGradeResultMap">
         SELECT id, grade_name, batch_number, weight
         FROM tobacco_grade_table
+        ORDER BY id
     </select>
 
     <!-- 根据ID查询烟品信息 -->
@@ -25,9 +26,67 @@
 
     <!-- 根据牌号名称查询烟品信息 -->
     <select id="findByGradeName" parameterType="java.lang.String" resultMap="TobaccoGradeResultMap">
-        SELECT id, grade_name, batch_number, weight
+        SELECT grade.id, grade.grade_name, grade.batch_number, grade.weight
+        FROM tobacco_grade_table grade
+        WHERE grade.grade_name = #{gradeName}
+    </select>
+
+    <select id="findByLineCode" resultMap="TobaccoGradeResultMap">
+        SELECT
+            grade.id,
+            grade.grade_name,
+            grade.batch_number,
+            grade.weight
+        FROM tobacco_grade_line relation
+        JOIN tobacco_grade_table grade ON grade.id = relation.grade_id
+        WHERE relation.line_code = #{lineCode}
+          AND relation.status = 1
+        ORDER BY relation.sort, grade.id
+    </select>
+
+    <select id="findLineCodesByGradeId" resultType="java.lang.String">
+        SELECT line_code
+        FROM tobacco_grade_line
+        WHERE grade_id = #{gradeId}
+          AND status = 1
+        ORDER BY sort, id
+    </select>
+
+    <delete id="deleteLinesByGradeId">
+        DELETE FROM tobacco_grade_line WHERE grade_id = #{gradeId}
+    </delete>
+
+    <insert id="batchInsertGradeLines">
+        INSERT INTO tobacco_grade_line (grade_id, line_code, status, sort)
+        VALUES
+        <foreach collection="lineCodes" item="lineCode" index="index" separator=",">
+            (#{gradeId}, #{lineCode}, 1, #{index})
+        </foreach>
+    </insert>
+
+    <select id="countEnabledLine" resultType="int">
+        SELECT COUNT(*)
+        FROM tobacco_grade_line
+        WHERE line_code = #{lineCode}
+          AND status = 1
+    </select>
+
+    <select id="countByGradeNameExcludingId" resultType="int">
+        SELECT COUNT(*)
         FROM tobacco_grade_table
         WHERE grade_name = #{gradeName}
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
+    <select id="countGradeLine" resultType="int">
+        SELECT COUNT(*)
+        FROM tobacco_grade_line relation
+        JOIN tobacco_grade_table grade ON grade.id = relation.grade_id
+        WHERE grade.grade_name = #{gradeName}
+          AND relation.line_code = #{lineCode}
+          AND relation.status = 1
     </select>
 
     <!-- 新增烟品信息 -->
@@ -56,4 +115,13 @@
         DELETE FROM tobacco_grade_table
         WHERE grade_name = #{gradeName}
     </delete>
+
+
+    <!-- 根据牌号名称查询烟品信息 -->
+    <select id="findByBatchNumber" parameterType="java.lang.String" resultMap="TobaccoGradeResultMap">
+        SELECT id, grade_name, batch_number, weight
+        FROM tobacco_grade_table
+        WHERE batch_number = #{batchNumber}
+    </select>
+
 </mapper>

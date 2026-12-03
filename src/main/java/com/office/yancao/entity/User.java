@@ -10,32 +10,22 @@ public class User {
     private String username;
     private String password;
     private String role;
+    private Integer status;
     private LocalDate birthday; // 生日
-    private String support_position; // 辅助岗位
-    // 部门
+    private String support_position;
     private String department;
-    // 班级
     private String classes;
-    // AB线
     private String line;
-    // 所属段
     private String section;
-    // 岗位名称
     private String position;
-    //党支部名称
     private String party;
-    //党小组名称
     private String member;
-
-    //辅助岗位
     private String supportPosition;
-
-    // 生日
-    //private Date birthday;
-
-
-    // setter方法用于适配update操作中的supportPosition参数
-    public void setSupportPosition(String supportPosition) {
-        this.support_position = supportPosition;
-    }
+    private Long classId;
+    private String classRole;
+    private Long groupId;
+    private String groupName;
+    private String groupRole;
+    private Long partyId;
+    private String partyRole;
 }

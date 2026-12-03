@@ -22,6 +22,14 @@ public class AttendanceCellColorHandler implements CellWriteHandler {
     private final Map<Short, CellStyle> styleCache = new HashMap<>();
 
     static {
+        COLOR_MAPPING.put("白", IndexedColors.LIGHT_GREEN.getIndex());
+        COLOR_MAPPING.put("白半", IndexedColors.LIGHT_GREEN.getIndex());
+        COLOR_MAPPING.put("中", IndexedColors.LIGHT_YELLOW.getIndex());
+        COLOR_MAPPING.put("中半", IndexedColors.LIGHT_YELLOW.getIndex());
+        COLOR_MAPPING.put("夜", IndexedColors.LIGHT_YELLOW.getIndex());
+        COLOR_MAPPING.put("假", IndexedColors.LIGHT_ORANGE.getIndex());
+        COLOR_MAPPING.put("缺", IndexedColors.ROSE.getIndex());
+        COLOR_MAPPING.put("休", IndexedColors.GREY_25_PERCENT.getIndex());
         COLOR_MAPPING.put("白班", IndexedColors.LIGHT_GREEN.getIndex());  // 白班用浅绿色
         COLOR_MAPPING.put("中班", IndexedColors.LIGHT_YELLOW.getIndex()); // 中班用浅黄色
         COLOR_MAPPING.put("夜班", IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex()); // 夜班用浅蓝色

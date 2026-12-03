@@ -16,8 +16,11 @@ public interface ShiftScheduleMapper {
     // 检查某天是否已有手动排班
     boolean existsManualRecord(@Param("date") LocalDate date);
 
-    // 插入或更新（用于手动设置）
-    void upsertManual(@Param("record") ShiftSchedule record);
+    // 插入或更新单条排班
+    int upsert(@Param("record") ShiftSchedule record);
+
+    // 批量插入或更新排班
+    int batchUpsert(@Param("list") List<ShiftSchedule> list);
 
     // 批量插入自动生成的排班（跳过已存在的）
     void batchInsertAuto(List<ShiftSchedule> list);
@@ -31,6 +34,12 @@ public interface ShiftScheduleMapper {
      * 根据ID删除
      */
     int deleteById(@Param("id") Long id);
+
+    /**
+     * 删除指定日期范围内的自动排班，保留手动排班。
+     */
+    int deleteAutoByDateRange(@Param("startDate") LocalDate startDate,
+                              @Param("endDate") LocalDate endDate);
 
     ShiftSchedule selectByDateAndTeam(@Param("date") LocalDate date, @Param("team") String team);
 

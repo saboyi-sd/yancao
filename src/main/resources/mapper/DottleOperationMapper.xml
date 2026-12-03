@@ -47,6 +47,25 @@
                      #{operationTime},#{remark},#{createTime} )
     </insert>
 
+    <update id="updateReceiveOperation">
+        UPDATE dottle_operation
+        SET bags_used = #{bagsUsed},
+            weight_used = #{weightUsed},
+            shift_type = #{shiftType},
+            operator = #{operator},
+            operation_time = #{operationTime},
+            remark = #{remark}
+        WHERE batch_id = #{batchId}
+          AND operation_type = 1
+        ORDER BY id DESC
+        LIMIT 1
+    </update>
+
+    <delete id="deleteByBatchId">
+        DELETE FROM dottle_operation
+        WHERE batch_id = #{batchId}
+    </delete>
+
 
 
     <select id="selectSummary" resultType="com.office.yancao.entity.DottleOperation">

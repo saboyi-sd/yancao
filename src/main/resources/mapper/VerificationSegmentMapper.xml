@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.VerificationSegmentMapper">
+    <sql id="SegmentColumns">
+        segment.id,
+        segment.segment_code,
+        segment.segment_name,
+        segment.section_type_id,
+        section.section_name,
+        segment.page_path,
+        segment.required_count,
+        segment.sort,
+        segment.status
+    </sql>
+
+    <select id="selectAllActive" resultType="com.office.yancao.entity.VerificationSegment">
+        SELECT
+            <include refid="SegmentColumns"/>
+        FROM verification_segment segment
+        JOIN section_type section ON section.id = segment.section_type_id
+        WHERE segment.status = 1
+        ORDER BY segment.sort, segment.id
+    </select>
+
+    <select id="selectByCode" resultType="com.office.yancao.entity.VerificationSegment">
+        SELECT
+            <include refid="SegmentColumns"/>
+        FROM verification_segment segment
+        JOIN section_type section ON section.id = segment.section_type_id
+        WHERE segment.segment_code = #{segmentCode}
+          AND segment.status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectByName" resultType="com.office.yancao.entity.VerificationSegment">
+        SELECT
+            <include refid="SegmentColumns"/>
+        FROM verification_segment segment
+        JOIN section_type section ON section.id = segment.section_type_id
+        WHERE segment.segment_name = #{segmentName}
+          AND segment.status = 1
+        LIMIT 1
+    </select>
+</mapper>

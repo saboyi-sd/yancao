@@ -12,18 +12,115 @@
             o.id            AS orgId,
             o.org_name      AS orgName,
             o.org_type      AS orgType,
-            uo.org_role     AS orgRole,
-            uo.is_primary   AS isPrimary
+            role.role_name  AS orgRole,
+            uo.is_current   AS isPrimary
         FROM t_user u
                  JOIN t_user_org uo ON u.id = uo.user_id
                  JOIN t_org o ON uo.org_id = o.id
+                 JOIN t_org_role role ON role.id = uo.role_id
         WHERE u.id = #{userId}
           AND o.org_type = #{classes}
-          AND uo.is_primary = 0
           AND o.status = 1
-            LIMIT 1
+          AND uo.is_current = 1
+        ORDER BY uo.id
+        LIMIT 1
     </select>
 
+    <select id="selectOrgOptions" resultType="com.office.yancao.dto.OrgOptionDTO">
+        SELECT
+            id,
+            org_name AS orgName,
+            org_type AS orgType,
+            parent_id AS parentId
+        FROM t_org
+        WHERE status = 1
+        <if test="orgType != null and orgType != ''">
+            AND org_type = #{orgType}
+        </if>
+        ORDER BY sort ASC, id ASC
+    </select>
 
+    <select id="selectOrgById" resultType="com.office.yancao.dto.OrgOptionDTO">
+        SELECT
+            id,
+            org_name AS orgName,
+            org_type AS orgType,
+            parent_id AS parentId
+        FROM t_org
+        WHERE id = #{orgId}
+          AND status = 1
+        LIMIT 1
+    </select>
 
+    <select id="selectOrgRoleOptions" resultType="com.office.yancao.dto.OrgRoleOptionDTO">
+        SELECT
+            id,
+            role_code AS roleCode,
+            role_name AS roleName
+        FROM t_org_role
+        WHERE status = 1
+          AND org_type = #{orgType}
+        ORDER BY sort, id
+    </select>
+
+    <insert id="insertUserOrg">
+        INSERT INTO t_user_org
+            (user_id, org_id, relation_type, role_id, is_current, start_date)
+        VALUES
+            (#{userId}, #{orgId}, #{relationType}, #{roleId}, #{isCurrent}, CURRENT_DATE)
+        ON DUPLICATE KEY UPDATE
+            org_id = VALUES(org_id),
+            role_id = VALUES(role_id),
+            is_current = VALUES(is_current)
+    </insert>
+
+    <select id="selectRoleIdByName" resultType="java.lang.Long">
+        SELECT id
+        FROM t_org_role
+        WHERE org_type = #{orgType}
+          AND role_name = #{roleName}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <delete id="deleteByUserId">
+        DELETE FROM t_user_org WHERE user_id = #{userId}
+    </delete>
+
+    <select id="selectOrgIdByName" resultType="java.lang.Long">
+        SELECT id
+        FROM t_org
+        WHERE org_type = #{orgType}
+          AND org_name = #{orgName}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectOrgIdByNameAndParent" resultType="java.lang.Long">
+        SELECT id
+        FROM t_org
+        WHERE org_type = #{orgType}
+          AND org_name = #{orgName}
+          AND parent_id = #{parentId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectOrgParentIdById" resultType="java.lang.Long">
+        SELECT parent_id
+        FROM t_org
+        WHERE id = #{orgId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectSectionIdByNameAndParent" resultType="java.lang.Long">
+        SELECT id
+        FROM t_org
+        WHERE org_type = 'section'
+          AND org_name = #{orgName}
+          AND parent_id = #{parentId}
+          AND status = 1
+        LIMIT 1
+    </select>
 </mapper>

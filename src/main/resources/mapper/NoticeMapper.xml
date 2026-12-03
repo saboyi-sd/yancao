@@ -44,6 +44,13 @@
         ORDER BY n.created_at DESC
     </select>
 
+    <select id="countReceiver" resultType="int">
+        SELECT COUNT(1)
+        FROM notice_receiver
+        WHERE notice_id = #{noticeId}
+          AND user_id = #{userId}
+    </select>
+
 
     <select id="getReadStats" resultType="com.office.yancao.entity.ReadStats">
         SELECT
@@ -77,47 +84,82 @@
             ui.username AS username,
             ui.phone AS phone
         FROM notice_receiver ur
-                 INNER JOIN user_info ui ON ur.user_id = ui.id
+                 INNER JOIN t_user ui ON ur.user_id = ui.id
         WHERE ur.notice_id = #{noticeId}
           AND ur.is_read = 0
         ORDER BY ui.username
     </select>
 
 
-    <select id="listPromotion" resultType="com.office.yancao.entity.Article">
-        SELECT *
+    <sql id="promotionColumns">
+        id, title, content, text, cover_image AS coverImage, type,
+        image_count AS imageCount, created_by AS createdBy, is_banner AS isBanner,
+        create_time AS createTime, update_time AS updateTime
+    </sql>
+
+    <select id="selectPromotionList" resultType="com.office.yancao.dto.PromotionDTO">
+        SELECT
+        <include refid="promotionColumns"/>
         FROM article
+        WHERE COALESCE(is_delete, 0) = 0
+        <if test="keyword != null and keyword != ''">
+            AND (
+                title LIKE CONCAT('%', #{keyword}, '%')
+                OR text LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="isBanner != null">
+            AND is_banner = #{isBanner}
+        </if>
+        ORDER BY create_time DESC, id DESC
     </select>
 
-    <update id="updatePromotion">
-        UPDATE article
-        <!-- 更新 is_banner 字段，值为参数 isBanner -->
-        SET is_banner = #{isBanner}
-        <!-- 条件：通过 notice_id 定位记录，值为参数 noticeId -->
-        WHERE id = #{articleId}
-    </update>
+    <select id="selectPromotionById" resultType="com.office.yancao.dto.PromotionDTO">
+        SELECT
+        <include refid="promotionColumns"/>
+        FROM article
+        WHERE id = #{id}
+          AND COALESCE(is_delete, 0) = 0
+    </select>
 
-
-
-    <insert id="insertArticle" parameterType="com.office.yancao.entity.Article" useGeneratedKeys="true" keyProperty = "id">
+    <insert id="insertPromotion" parameterType="com.office.yancao.entity.Article"
+            useGeneratedKeys="true" keyProperty="id">
         INSERT INTO article
-            (title, content, type, text, created_by, create_time, cover_image, image_count)
+            (title, content, type, text, created_by, create_time, update_time,
+             cover_image, image_count, is_banner, is_delete)
         VALUES
-               (#{title}, #{content}, #{type}, #{text}, #{createdBy}, NOW(), #{coverImage}, #{imageCount})
+            (#{title}, #{content}, #{type}, #{text}, #{createdBy}, NOW(), NOW(),
+             #{coverImage}, #{imageCount}, #{isBanner}, 0)
     </insert>
 
+    <update id="updatePromotionArticle" parameterType="com.office.yancao.entity.Article">
+        UPDATE article
+        SET title = #{title},
+            content = #{content},
+            type = #{type},
+            text = #{text},
+            cover_image = #{coverImage},
+            image_count = #{imageCount},
+            is_banner = #{isBanner},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND COALESCE(is_delete, 0) = 0
+    </update>
 
-    <select id="getArticleBanner" resultType="com.office.yancao.entity.Article">
-        SELECT *
-        FROM article
-        where is_Banner = 1
-    </select>
+    <update id="updatePromotionBanner">
+        UPDATE article
+        SET is_banner = #{isBanner},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND COALESCE(is_delete, 0) = 0
+    </update>
 
-
-
-    <select id="getArticleDetail" resultType="com.office.yancao.entity.Article">
-        SELECT *
-        FROM article
-        where id = #{id}
-    </select>
+    <update id="softDeletePromotion">
+        UPDATE article
+        SET is_delete = 1,
+            is_banner = 0,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND COALESCE(is_delete, 0) = 0
+    </update>
 </mapper>

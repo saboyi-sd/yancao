@@ -1,8 +1,7 @@
 package com.office.yancao.controller;
 
 
-
-
+import com.github.pagehelper.PageInfo;
 import com.office.yancao.dto.FaultReportDTO;
 import com.office.yancao.dto.FaultRespList;
 
@@ -13,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 
-import java.io.IOException;
+import javax.validation.Valid;
 import java.util.List;
 
 @RestController
@@ -27,31 +26,16 @@ public class FaultController {
      * 提交报警（支持图片上传）
      */
     @PostMapping("/report")
-    public Result<Long> reportFault(@RequestBody FaultReportDTO faultReportDTO) {
-
-        try {
-
-            Long faultId = faultService.createFaultReport(faultReportDTO);
-
-            return Result.success(faultId); // ✅ 返回成功 + 数据
-
-        } catch (IOException e) {
-            return Result.fail(500, "文件上传失败：" + e.getMessage()); // ✅ 返回失败 + 错误信息
-        }
+    public Result<Long> reportFault(@Valid @RequestBody FaultReportDTO faultReportDTO) {
+        return Result.success(faultService.createFaultReport(faultReportDTO));
     }
 
     /**
-     * 维修工到场
+     * 设备异常接收、到场和完成
      */
     @PostMapping("/repair")
-    public Result<Boolean> markAsArrived(@RequestBody FaultUpDto faultUpDto) throws IOException {
-
-        boolean success = faultService.markAsArrived(faultUpDto);
-        if (success) {
-            return Result.success(true); // ✅ 成功
-        } else {
-            return Result.fail("操作失败，可能报警不存在或状态已变更"); // ✅ 通用失败
-        }
+    public Result<Boolean> markAsArrived(@Valid @RequestBody FaultUpDto faultUpDto) {
+        return Result.success(faultService.markAsArrived(faultUpDto));
     }
 
 
@@ -60,35 +44,30 @@ public class FaultController {
      */
     @GetMapping("/detail")
     public Result<FaultReportDTO> getDetail(@RequestParam Long id) {
-        FaultReportDTO dto = faultService.getFaultDetail(id);
-        if (dto != null) {
-            return Result.success(dto); // ✅ 返回完整 DTO
-        } else {
-            return Result.fail(404, "未找到该报警记录");
-        }
+        return Result.success(faultService.getFaultDetail(id));
     }
 
     /**
-     * 根据维修工类别获取报警列表
+     * 获取当前登录用户可见的异常列表
      */
     @GetMapping("/faultListByType")
-    public Result<List<FaultRespList>> faultList(@RequestParam String type,
-                                                 @RequestParam String faultType,
-                                                 @RequestParam Long userId) {
-        return Result.success(faultService.faultListByType(type, faultType, userId));
+    public Result<PageInfo<FaultRespList>> faultList(
+            @RequestParam(required = false, defaultValue = "") String faultType,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(faultService.faultListByType(faultType, pageNum, pageSize));
+    }
+
+    @GetMapping("/line-options")
+    public Result<List<String>> lineOptions() {
+        return Result.success(faultService.getLineOptions());
     }
 
     /**
-     * 维修工到场
+     * 质量异常接收和完成
      */
     @PostMapping("/arrive")
-    public Result<Boolean> markAdminArrived(@RequestBody FaultUpDto faultUpDto) throws IOException {
-
-        boolean success = faultService.markAdminArrived(faultUpDto);
-        if (success) {
-            return Result.success(true); // ✅ 成功
-        } else {
-            return Result.fail("操作失败，可能报警不存在或状态已变更"); // ✅ 通用失败
-        }
+    public Result<Boolean> markAdminArrived(@Valid @RequestBody FaultUpDto faultUpDto) {
+        return Result.success(faultService.markAdminArrived(faultUpDto));
     }
 }

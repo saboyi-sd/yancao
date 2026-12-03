@@ -11,6 +11,7 @@ public class UserInfo {
     private String employeeId;
     private String phone;
     private String password;
+    private String role;
     private Date birthday;
     private Integer status;
     private Date createTime;

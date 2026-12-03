@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.AttendanceLeaveApproveMapper">
+
+    <resultMap id="BaseResultMap" type="com.office.yancao.entity.AttendanceLeaveApprove">
+        <id column="id" property="id"/>
+        <result column="apply_id" property="applyId"/>
+        <result column="approve_role" property="approveRole"/>
+        <result column="approve_user" property="approveUser"/>
+        <result column="approve_opinion" property="approveOpinion"/>
+        <result column="approve_status" property="approveStatus"/>
+        <result column="approve_time" property="approveTime"/>
+    </resultMap>
+
+    <!-- 插入审批记录 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attendance_leave_approve (
+            apply_id, approve_role, approve_user, approve_opinion, 
+            approve_status, approve_time
+        ) VALUES (
+            #{applyId}, #{approveRole}, #{approveUser}, #{approveOpinion}, 
+            #{approveStatus}, #{approveTime}
+        )
+    </insert>
+
+    <!-- 更新审批记录 -->
+    <update id="update">
+        UPDATE attendance_leave_approve
+        SET
+            apply_id = #{applyId},
+            approve_role = #{approveRole},
+            approve_user = #{approveUser},
+            approve_opinion = #{approveOpinion},
+            approve_status = #{approveStatus},
+            approve_time = #{approveTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据申请ID和审批角色查询审批记录 -->
+    <select id="findByApplyIdAndRole" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_approve
+        WHERE apply_id = #{applyId}
+        AND approve_role = #{approveRole}
+    </select>
+
+    <!-- 根据申请ID查询所有审批记录 -->
+    <select id="findByApplyId" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_approve
+        WHERE apply_id = #{applyId}
+        ORDER BY 
+            CASE approve_role 
+                WHEN 'GROUP' THEN 1 
+                WHEN 'DEPT' THEN 2 
+                ELSE 3 
+            END
+    </select>
+
+    <!-- 根据申请ID删除审批记录 -->
+    <delete id="deleteByApplyId">
+        DELETE FROM attendance_leave_approve
+        WHERE apply_id = #{applyId}
+    </delete>
+
+    <!-- 根据审批人ID和审批状态查询审批记录 -->
+    <select id="findByApproverAndStatus" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_approve
+        WHERE approve_user = #{approveUser}
+        AND approve_status = #{approveStatus}
+        ORDER BY approve_time DESC
+    </select>
+
+    <!-- 根据申请ID和审批状态查询审批记录 -->
+    <select id="findByApplyIdAndStatus" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_approve
+        WHERE apply_id = #{applyId}
+        AND approve_status = #{approveStatus}
+    </select>
+
+</mapper>

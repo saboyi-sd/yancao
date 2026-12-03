@@ -3,6 +3,7 @@ package com.office.yancao.entity;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 public class DailyShiftRecord {
@@ -19,6 +20,6 @@ public class DailyShiftRecord {
     private Integer yesterdaySurplusBox;
     private Integer yesterdaySurplusBoard;
 
-    private LocalDate createdTime;
+    private LocalDateTime createdTime;
     private Long createdId;
 }

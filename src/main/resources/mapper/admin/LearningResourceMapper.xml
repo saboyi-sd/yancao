@@ -15,24 +15,46 @@
         <result property="duration" column="duration"/>
         <result property="status" column="status"/>
         <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
     </resultMap>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO learning_resource
-        (category_id, title, resource_type, cover_url, content, file_url, duration, status)
+        (category_id, title, resource_type, cover_url, content, file_url, duration, status, is_deleted)
         VALUES
         (#{categoryId}, #{title}, #{resourceType}, #{coverUrl},
-        #{content}, #{fileUrl}, #{duration}, #{status})
+        #{content}, #{fileUrl}, #{duration}, #{status}, 0)
     </insert>
 
+    <update id="update">
+        UPDATE learning_resource
+        SET category_id = #{categoryId},
+            title = #{title},
+            resource_type = #{resourceType},
+            cover_url = #{coverUrl},
+            content = #{content},
+            file_url = #{fileUrl},
+            duration = #{duration},
+            status = #{status},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
     <select id="selectById" resultMap="BaseMap">
-        SELECT * FROM learning_resource WHERE id = #{id}
+        SELECT id, category_id, title, resource_type, cover_url, content,
+               file_url, duration, status, create_time, update_time, is_deleted
+        FROM learning_resource
+        WHERE id = #{id}
+          AND is_deleted = 0
     </select>
 
     <select id="selectPage" resultMap="BaseMap">
-        SELECT *
+        SELECT id, category_id, title, resource_type, cover_url, content,
+               file_url, duration, status, create_time, update_time, is_deleted
         FROM learning_resource
-        WHERE status = 1
+        WHERE is_deleted = 0
         <if test="categoryId != null">
             AND category_id = #{categoryId}
         </if>
@@ -42,19 +64,27 @@
         <if test="title != null and title != ''">
             AND title LIKE CONCAT('%', #{title}, '%')
         </if>
-        ORDER BY create_time DESC
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time DESC, id DESC
     </select>
 
     <update id="updateStatus">
         UPDATE learning_resource
-        SET status = #{status}
+        SET status = #{status},
+            update_time = NOW()
         WHERE id = #{id}
+          AND is_deleted = 0
     </update>
 
-    <delete id="deleteById">
-        delete FROM learning_resource
+    <update id="deleteById">
+        UPDATE learning_resource
+        SET is_deleted = 1,
+            update_time = NOW()
         WHERE id = #{id}
-    </delete>
+          AND is_deleted = 0
+    </update>
 
     <select id="getResourceList" resultType="com.office.yancao.dto.admin.ResourceListByTypeDTO">
         SELECT r.id,
@@ -64,8 +94,10 @@
         FROM learning_resource r
                  LEFT JOIN learning_record lr ON r.id = lr.resource_id
         WHERE r.category_id = #{categoryId}
+          AND r.status = 1
+          AND r.is_deleted = 0
         GROUP BY r.id
-
+        ORDER BY r.create_time DESC, r.id DESC
     </select>
 
 </mapper>

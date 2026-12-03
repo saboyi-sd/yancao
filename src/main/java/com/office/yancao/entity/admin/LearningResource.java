@@ -17,5 +17,7 @@ public class LearningResource {
     private Integer duration; // 分钟
     private Integer status;
     private LocalDateTime createTime;
+    private LocalDateTime updateTime;
+    private Integer isDeleted;
 }
 

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.AttendanceLeaveApplyMapper">
+
+    <resultMap id="BaseResultMap" type="com.office.yancao.entity.AttendanceLeaveApply">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="user_name" property="userName"/>
+        <result column="group_name" property="groupName"/>
+        <result column="leave_type" property="leaveType"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="images" property="images"/>
+        <result column="remark" property="remark"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!-- 插入请假申请 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attendance_leave_apply (
+            user_id, user_name, group_name, leave_type, start_time, end_time, 
+            images, remark, status, create_time
+        ) VALUES (
+            #{userId}, #{userName}, #{groupName}, #{leaveType}, #{startTime}, #{endTime}, 
+            #{images}, #{remark}, #{status}, #{createTime}
+        )
+    </insert>
+
+    <!-- 更新请假申请 -->
+    <update id="update">
+        UPDATE attendance_leave_apply
+        SET
+            user_id = #{userId},
+            user_name = #{userName},
+            group_name = #{groupName},
+            leave_type = #{leaveType},
+            start_time = #{startTime},
+            end_time = #{endTime},
+            images = #{images},
+            remark = #{remark},
+            status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID查询请假申请 -->
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply
+        WHERE id = #{id}
+    </select>
+
+    <!-- 根据用户ID查询请假申请 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply
+        WHERE user_id = #{userId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据状态查询请假申请 -->
+    <select id="selectByStatus" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply AS a
+                 LEFT join attendance_leave_approve AS b
+                           ON a.id = b.apply_id
+        WHERE b.approve_status = #{status}
+          AND b.approve_role = #{approveRole}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据班组和状态查询请假申请 -->
+    <select id="selectByGroupAndStatus" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply AS a
+        LEFT join attendance_leave_approve AS b
+        ON a.id = b.applyId
+        WHERE a.group_name = #{groupName}
+        AND b.approve_status = #{status}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询所有请假申请 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据审批人角色查询待审批的申请 -->
+    <select id="selectPendingApprovalsByGroup" resultMap="BaseResultMap">
+        SELECT *
+        FROM attendance_leave_apply AS a
+                 LEFT join attendance_leave_approve AS b
+                           ON a.id = b.apply_id
+        WHERE a.group_name = #{groupName}
+          AND b.approve_status = #{status}
+        AND b.approve_role = #{approveRole}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 分页查询请假申请列表（PC端使用） -->
+    <select id="selectLeaveList" resultMap="BaseResultMap">
+        SELECT DISTINCT a.*
+        FROM attendance_leave_apply a
+        LEFT JOIN attendance_leave_approve ap ON a.id = ap.apply_id
+        <where>
+            <!-- 根据查询人角色过滤 -->
+            <if test="role == 'GROUP'">
+                AND a.group_name = #{groupName}
+            </if>
+            <!-- 请假状态过滤 -->
+            <if test="status != null and status != ''">
+                AND a.status = #{status}
+            </if>
+            <!-- 请假类型过滤 -->
+            <if test="leaveType != null and leaveType != ''">
+                AND a.leave_type = #{leaveType}
+            </if>
+            <!-- 请假人名字模糊查询 -->
+            <if test="username != null and username != ''">
+                AND a.user_name LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <!-- 审批状态过滤 -->
+            <if test="approveStatus != null and approveStatus != ''">
+                AND ap.approve_status = #{approveStatus}
+            </if>
+            <!-- 审批角色过滤 -->
+            <if test="approveRole != null and approveRole != ''">
+                AND ap.approve_role = #{approveRole}
+            </if>
+        </where>
+        ORDER BY a.create_time DESC
+    </select>
+
+    <!-- 统计请假申请总数（PC端使用） -->
+    <select id="countLeaveList" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM attendance_leave_apply
+        <where>
+            <!-- 根据查询人角色过滤 -->
+            <if test="role == 'GROUP'">
+                AND group_name = #{groupName}
+            </if>
+            <!-- 请假状态过滤 -->
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <!-- 请假类型过滤 -->
+            <if test="leaveType != null and leaveType != ''">
+                AND leave_type = #{leaveType}
+            </if>
+            <!-- 请假人名字模糊查询 -->
+            <if test="username != null and username != ''">
+                AND user_name LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+    </select>
+
+</mapper>

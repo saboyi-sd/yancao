@@ -5,18 +5,20 @@ server:
 mqtt:
   broker-url: tcp://localhost:1883
   client-id: workshop_server_${random.uuid}
-  username: admin  # 如果EMQX配置了用户名密码
-  password: yyg198295
+  username: ${MQTT_USERNAME:}
+  password: ${MQTT_PASSWORD:}
   connection-timeout: 30
   keep-alive-interval: 60
   clean-session: true
   automatic-reconnect: true
 
 spring:
+  config:
+    import: optional:file:./application-local.yml
   datasource:
     url: jdbc:mysql://localhost:3306/yancao?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: root
-    password: 12345
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   # MyBatis 配置
   jpa:
@@ -28,15 +30,15 @@ spring:
         format_sql: true
   web:
     resources:
-      static-locations: file:E:/yancao/  # 物理路径映射
+      static-locations: file:D:/yancao/  # 物理路径映射
   mvc:
     static-path-pattern: /images/**     # 虚拟访问路径
 
   servlet:
     multipart:
       enabled: true
-      max-file-size: 20MB    # 单个文件最大大小
-      max-request-size: 20MB # 整个请求最大大小
+      max-file-size: 1GB    # 单个文件最大大小
+      max-request-size: 1GB # 整个请求最大大小
       file-size-threshold: 2KB
 
 
@@ -48,11 +50,11 @@ mybatis:
 
 # JWT 配置（关键！新增这部分）
 jwt:
-  secret: cHV5eG9uZy5jbiBpcyB0aGUgYmVzdCBTcHJpbmcgQm9vdCBKV1Qga2V5IGZvciBwcm9kdWN0aW9uICEhISEK
+  secret: ${JWT_SECRET:}
   expiration: 604800
 
 file:
-  upload-path: E:/yancao/
+  upload-path: D:/yancao/
   base-url: http://localhost:8081/images/
   max-size: 10MB
 
@@ -62,3 +64,8 @@ pagehelper:
   reasonable: true
   support-methods-arguments: true
   params: count=countSql
+
+workshop:
+  shift:
+    reference-date: 2026-11-02
+    reference-day-team: JIA

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.BrandProcessVersionMapper">
+
+    <resultMap id="BaseResultMap" type="com.office.yancao.entity.BrandProcessVersion">
+        <id column="id" property="id"/>
+        <result column="brand" property="brand"/>
+        <result column="material_code" property="materialCode"/>
+        <result column="flavor_code" property="flavorCode"/>
+        <result column="material_ratio" property="materialRatio"/>
+        <result column="flavor_ratio" property="flavorRatio"/>
+        <result column="process_doc" property="processDoc"/>
+        <result column="effective_batch_no" property="effectiveBatchNo"/>
+        <result column="effective_batch_index" property="effectiveBatchIndex"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="create_user" property="createUser"/>
+    </resultMap>
+
+    <!-- 插入记录 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO brand_process_version (
+            brand,
+            material_code,
+            flavor_code,
+            material_ratio,
+            flavor_ratio,
+            process_doc,
+            effective_batch_no,
+            effective_batch_index,
+            status,
+            remark,
+            create_time,
+            create_user
+        ) VALUES (
+            #{brand},
+            #{materialCode},
+            #{flavorCode},
+            #{materialRatio},
+            #{flavorRatio},
+            #{processDoc},
+            #{effectiveBatchNo},
+            #{effectiveBatchIndex},
+            #{status},
+            #{remark},
+            NOW(),
+            #{createUser}
+        )
+    </insert>
+
+    <!-- 更新记录 -->
+    <update id="update">
+        UPDATE brand_process_version
+        SET
+            brand = #{brand},
+            material_code = #{materialCode},
+            flavor_code = #{flavorCode},
+            material_ratio = #{materialRatio},
+            flavor_ratio = #{flavorRatio},
+            process_doc = #{processDoc},
+            effective_batch_no = #{effectiveBatchNo},
+            effective_batch_index = #{effectiveBatchIndex},
+            status = #{status},
+            remark = #{remark},
+            create_time = #{createTime},
+            create_user = #{createUser}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除记录 -->
+    <delete id="deleteById">
+        DELETE FROM brand_process_version
+        WHERE id = #{id}
+    </delete>
+
+    <!-- 根据ID查询记录 -->
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT *
+        FROM brand_process_version
+        WHERE id = #{id}
+    </select>
+
+    <!-- 根据牌号查询所有记录 -->
+    <select id="selectByBrand" resultMap="BaseResultMap">
+        SELECT *
+        FROM brand_process_version
+        WHERE brand = #{brand}
+        ORDER BY effective_batch_index DESC
+    </select>
+
+    <!-- 查询所有记录 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT *
+        FROM brand_process_version
+        ORDER BY brand ASC, effective_batch_index DESC
+    </select>
+
+    <!-- 查询所有启用的记录 -->
+    <select id="selectAllEnabled" resultMap="BaseResultMap">
+        SELECT *
+        FROM brand_process_version
+        WHERE status = 1
+        ORDER BY brand ASC, effective_batch_index DESC
+    </select>
+
+    <!-- 根据生效批次序号查询记录 -->
+    <select id="selectByBatchIndex" resultMap="BaseResultMap">
+        SELECT *
+        FROM brand_process_version
+        WHERE effective_batch_no = #{effectiveBatchNo}
+        AND    effective_batch_index = #{effectiveBatchIndex}
+    </select>
+
+    <select id="selectEffectiveVersion" resultMap="BaseResultMap">
+        SELECT
+        *
+        FROM brand_process_version
+        WHERE brand = #{brand}
+        AND effective_batch_index &lt;= #{effectiveBatchIndex}
+        AND status = 1
+        ORDER BY effective_batch_index DESC
+        LIMIT 1
+    </select>
+
+
+</mapper>

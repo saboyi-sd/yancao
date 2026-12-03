@@ -166,8 +166,8 @@
         stt.updated_at
         FROM sixs_task_instances sti
         LEFT JOIN sixs_task_templates stt ON sti.template_id = stt.id
-        LEFT JOIN user_info e1 ON sti.employee_id = e1.id
-        LEFT JOIN user_info e2 ON sti.spot_checker_id = e2.id
+        LEFT JOIN t_user e1 ON sti.employee_id = e1.id
+        LEFT JOIN t_user e2 ON sti.spot_checker_id = e2.id
 
     </select>
 
@@ -201,8 +201,8 @@
             stt.updated_at
         FROM sixs_task_instances sti
          LEFT JOIN sixs_task_templates stt ON sti.template_id = stt.id
-         LEFT JOIN user_info e1 ON sti.employee_id = e1.id
-         LEFT JOIN user_info e2 ON sti.spot_checker_id = e2.id
+         LEFT JOIN t_user e1 ON sti.employee_id = e1.id
+         LEFT JOIN t_user e2 ON sti.spot_checker_id = e2.id
         where sti.id = #{taskId}
     </select>
 

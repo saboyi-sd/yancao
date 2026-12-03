@@ -2,23 +2,57 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.office.yancao.mapper.UserInfoMapper">
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insertUserInfo" parameterType="com.office.yancao.entity.UserInfo" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO t_user
-            (username, phone, password, birthday, status)
+            (username, employee_id, phone, password_hash, role, birthday, status)
         VALUES
-            (#{username}, #{phone}, #{password}, #{birthday}, #{status})
+            (#{username}, #{employeeId}, #{phone}, #{password}, #{role}, #{birthday}, #{status})
     </insert>
 
+    <update id="updateUserInfo">
+        UPDATE t_user
+        <set>
+            <if test="username != null and username != ''">username = #{username},</if>
+            <if test="employeeId != null and employeeId != ''">employee_id = #{employeeId},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="password != null and password != ''">password_hash = #{password},</if>
+            birthday = #{birthday},
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
     <select id="selectById" resultType="com.office.yancao.entity.UserInfo">
-        SELECT * FROM t_user WHERE id = #{id}
+        SELECT id, username, employee_id AS employeeId, phone,
+               password_hash AS password, role, birthday, status, create_time AS createTime
+        FROM t_user WHERE id = #{id}
     </select>
 
     <select id="selectByUsername" resultType="com.office.yancao.entity.UserInfo">
-        SELECT * FROM t_user WHERE username = #{username}
+        SELECT id, username, employee_id AS employeeId, phone,
+               password_hash AS password, role, birthday, status, create_time AS createTime
+        FROM t_user WHERE username = #{username}
+    </select>
+
+    <select id="existsByEmployeeId" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM t_user WHERE employee_id = #{employeeId}
+        )
+    </select>
+
+    <select id="existsByPhone" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM t_user
+            WHERE phone = #{phone}
+              AND phone IS NOT NULL
+              AND phone &lt;&gt; ''
+        )
     </select>
 
     <select id="selectAll" resultType="com.office.yancao.entity.UserInfo">
-        SELECT * FROM t_user
+        SELECT id, username, employee_id AS employeeId, phone,
+               password_hash AS password, role, birthday, status, create_time AS createTime
+        FROM t_user
     </select>
 
 </mapper>

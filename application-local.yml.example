@@ -1,0 +1,11 @@
+mqtt:
+  username: your-mqtt-username
+  password: your-mqtt-password
+
+spring:
+  datasource:
+    username: your-database-username
+    password: your-database-password
+
+jwt:
+  secret: replace-with-a-long-random-secret
