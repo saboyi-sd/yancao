@@ -3,6 +3,7 @@ package com.office.yancao.entity.admin;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -20,6 +21,9 @@ public class AttendanceDay {
 
     /** 用户姓名（冗余字段，方便报表） */
     private String userName;
+
+    /** 所属班组ID */
+    private Long teamId;
 
     /** 班组名称：甲班 / 乙班 */
     private String groupName;
@@ -46,10 +50,19 @@ public class AttendanceDay {
     /** 备注 */
     private String remark;
 
+    /** 折算出勤天数：1.00 / 0.50 / 0.00 */
+    private BigDecimal attendanceDays;
+
     /** 创建人（班长用户ID） */
     private Long createBy;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime createTime;
+
+    /** 最后修改人 */
+    private Long updatedBy;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime updateTime;
 }
 

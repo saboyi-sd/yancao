@@ -6,11 +6,12 @@ import com.office.yancao.dto.RegisterDTO;
 import com.office.yancao.entity.User;
 import com.office.yancao.service.UserService;
 import com.office.yancao.untils.Result;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 用户控制器
@@ -18,9 +19,10 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/user")
+@RequiredArgsConstructor
 public class UserController {
-    @Autowired
-    private UserService userService;
+
+    private final UserService userService;
 
     /**
      * 用户登录接口
@@ -30,14 +32,19 @@ public class UserController {
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody LoginDTO loginDTO){
         Map<String, Object> byUsername = userService.findByUsername(loginDTO);
-        if (byUsername.get("code") == "200") {
+        if (Objects.equals("200", byUsername.get("code"))) {
             return Result.success(byUsername);
         }else {
-            return Result.fail("用户密码或密码错误");
+            return Result.fail(resolveCode(byUsername), String.valueOf(byUsername.get("msg")));
         }
+    }
 
-
-
+    private int resolveCode(Map<String, Object> result) {
+        try {
+            return Integer.parseInt(String.valueOf(result.get("code")));
+        } catch (NumberFormatException e) {
+            return 500;
+        }
     }
 
     /**
@@ -48,17 +55,25 @@ public class UserController {
      */
     @PostMapping("/register")
     public Result<Map<String, Object>> register(@RequestBody RegisterDTO registerDTO){
-        Map<String, Object> result = userService.register(registerDTO);
-        if ((int)result.get("code") == 200) {
-            return Result.success(result);
-        } else {
-            return Result.fail((int)result.get("code"), (String)result.get("msg"));
+        try {
+            Map<String, Object> result = userService.register(registerDTO);
+            if ((int) result.get("code") == 200) {
+                return Result.success(result);
+            }
+            return Result.fail((int) result.get("code"), (String) result.get("msg"));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
         }
     }
 
     @GetMapping("/all")
     public Result<List<User>> listUsers() {
         return Result.success(userService.listUsers());
+    }
+
+    @GetMapping("/current")
+    public Result<Map<String, Object>> currentUser() {
+        return Result.success(userService.getCurrentUserInfo());
     }
 }
 

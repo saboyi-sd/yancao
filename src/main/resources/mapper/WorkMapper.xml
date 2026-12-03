@@ -16,7 +16,7 @@
     <!-- 根据ID查询工单 -->
     <select id="getWorkById" resultType="com.office.yancao.entity.Work">
         SELECT
-            id, user_id AS userId, classes As class, line, number, brand, batchNo,
+            id, user_id AS userId, classes, line, number, brand, batchNo,
             yield, is_remark AS isRemark, remark, images, create_time AS createTime
         FROM work
         WHERE id = #{id}
@@ -25,7 +25,7 @@
     <!-- 查询所有工单 -->
     <select id="listAllWorks" resultType="com.office.yancao.entity.Work">
         SELECT
-            id, user_id AS userId, class AS classes, line, number, brand, batchNo,
+            id, user_id AS userId, classes, line, number, brand, batchNo,
             yield, is_remark AS isRemark, remark, images, create_time AS createTime
         FROM work
     </select>
@@ -33,7 +33,7 @@
     <!-- 根据用户ID查询工单 -->
     <select id="listWorksByUserId" resultType="com.office.yancao.entity.Work">
         SELECT
-            id, user_id AS userId, class AS classes, line, number, brand, batchNo,
+            id, user_id AS userId, classes, line, number, brand, batchNo,
             yield, is_remark AS isRemark, remark, images, create_time AS createTime
         FROM work
         WHERE user_id = #{userId}
@@ -50,10 +50,7 @@
     FROM work 
     WHERE 
         classes = #{classes} 
-        AND create_time BETWEEN 
-            CURDATE() 
-        AND 
-            CONCAT(DATE_ADD(CURDATE(), INTERVAL 1 DAY), ' 02:00:00')
+        AND create_time BETWEEN #{startTime} AND #{endTime}
     ORDER BY create_time DESC
 </select>
     <!--  获取今日工单总数  -->

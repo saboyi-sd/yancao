@@ -17,4 +17,6 @@ public interface PositionLineRuleMapper {
      * @return 允许的线组列表
      */
     List<PositionLineRule> selectByPositionId(@Param("positionId") Integer positionId);
+
+    List<String> selectDistinctAllowedLines();
 }

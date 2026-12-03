@@ -1,5 +1,6 @@
 package com.office.yancao.mapper.admin;
 
+import com.office.yancao.dto.admin.AttendanceDayQueryDTO;
 import com.office.yancao.entity.admin.AttendanceDay;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -10,17 +11,12 @@ import java.util.List;
 @Mapper
 public interface AttendanceDayMapper {
 
+    AttendanceDay selectById(@Param("id") Long id);
+
     AttendanceDay selectByUserAndDate(@Param("userId") Long userId,
-                                      @Param("date") LocalDate date);
+                                     @Param("attendanceDate") LocalDate attendanceDate);
 
-    List<AttendanceDay> selectByGroupAndDateRange(@Param("groupName") String groupName,
-                                                  @Param("startDate") LocalDate startDate,
-                                                  @Param("endDate") LocalDate endDate);
+    List<AttendanceDay> selectByQuery(@Param("query") AttendanceDayQueryDTO query);
 
-    int insert(AttendanceDay attendanceDay);
-
-    int update(AttendanceDay attendanceDay);
-
-    int deleteByUserAndDate(@Param("userId") Long userId,
-                            @Param("date") LocalDate date);
+    int upsert(AttendanceDay attendanceDay);
 }

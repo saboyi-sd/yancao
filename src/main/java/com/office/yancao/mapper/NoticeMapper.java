@@ -1,6 +1,7 @@
 package com.office.yancao.mapper;
 
 import com.office.yancao.dto.NoticeRespDto;
+import com.office.yancao.dto.PromotionDTO;
 import com.office.yancao.dto.UnreadUserDTO;
 import com.office.yancao.entity.*;
 import org.apache.ibatis.annotations.Mapper;
@@ -19,6 +20,7 @@ public interface NoticeMapper {
     List<Department> listDepartments();
 
     List<NoticeRespDto> listNoticesForUser(@Param("userId") Long userId);
+    int countReceiver(@Param("noticeId") Long noticeId, @Param("userId") Long userId);
     ReadStats getReadStats(@Param("noticeId") Long noticeId);
 
     Notice getNoticeDetail(Long noticeId);
@@ -30,13 +32,16 @@ public interface NoticeMapper {
      */
     List<UnreadUserDTO> selectUnreadUsersByNoticeId(@Param("noticeId") Long noticeId);
 
-    List<Article> listPromotion();
+    List<PromotionDTO> selectPromotionList(@Param("keyword") String keyword,
+                                           @Param("isBanner") Integer isBanner);
 
-    void updatePromotion(Long articleId, int isBanner);
+    PromotionDTO selectPromotionById(@Param("id") Long id);
 
-    int insertArticle(Article article);
+    int insertPromotion(Article article);
 
-    List<Article> getArticleBanner();
+    int updatePromotionArticle(Article article);
 
-    Article getArticleDetail(Long id);
+    int updatePromotionBanner(@Param("id") Long id, @Param("isBanner") Integer isBanner);
+
+    int softDeletePromotion(@Param("id") Long id);
 }

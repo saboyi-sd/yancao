@@ -1,6 +1,7 @@
 package com.office.yancao.untils;
 
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttException;
@@ -13,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
  * MQTT 配置类
  */
 @Data
+@Slf4j
 @Configuration
 @ConfigurationProperties(prefix = "mqtt")
 public class MqttConfig {
@@ -60,17 +62,16 @@ public class MqttConfig {
         // 设置回调处理器（可选）
         client.setCallback(new MqttCallbackHandler());
 
-        // 连接到服务器
+        // MQTT 只用于实时通知，不允许因为 MQTT 不可用导致整个后端启动失败。
         try {
             client.connect(options);
-            System.out.println("MQTT客户端连接成功: " + brokerUrl);
+            log.info("MQTT客户端连接成功: {}", brokerUrl);
 
             // 订阅一些主题（如果需要接收消息）
             // client.subscribe("workshop/+/task/response", 1); // 订阅任务响应
 
         } catch (MqttException e) {
-            System.err.println("MQTT连接失败: " + e.getMessage());
-            throw e;
+            log.warn("MQTT连接失败，HTTP服务将继续启动，实时通知不可用: {}", e.getMessage());
         }
 
         return client;

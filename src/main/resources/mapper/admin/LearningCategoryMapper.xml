@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.office.yancao.mapper.admin.LearningCategoryMapper">
+
+    <select id="selectEnabled" resultType="com.office.yancao.dto.admin.LearningCategoryDTO">
+        SELECT id,
+               category_code AS categoryCode,
+               category_name AS categoryName,
+               sort
+        FROM learning_category
+        WHERE status = 1
+        ORDER BY sort ASC, id ASC
+    </select>
+
+</mapper>

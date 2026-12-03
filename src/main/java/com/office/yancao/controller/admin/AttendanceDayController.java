@@ -1,114 +1,56 @@
 package com.office.yancao.controller.admin;
 
-import com.office.yancao.dto.admin.AttendanceReportDTO;
+import com.office.yancao.dto.admin.AttendanceBatchSaveDTO;
+import com.office.yancao.dto.admin.AttendanceDayQueryDTO;
+import com.office.yancao.dto.admin.AttendanceDaySaveDTO;
+import com.office.yancao.dto.admin.AttendanceMemberDTO;
+import com.office.yancao.dto.admin.AttendanceTeamDTO;
 import com.office.yancao.entity.admin.AttendanceDay;
-import com.office.yancao.entity.admin.AttendanceEvent;
 import com.office.yancao.service.admin.AttendanceDayService;
-import com.office.yancao.untils.ExportExcelUtil;
+import com.office.yancao.untils.Result;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletResponse;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
+import javax.validation.Valid;
 import java.util.List;
-import java.util.Map;
 
 @RestController
-@RequestMapping("/api/attendanceDay")
+@RequestMapping("/api/attendance")
 @RequiredArgsConstructor
+@Validated
 public class AttendanceDayController {
 
-    private final AttendanceDayService service;
+    private final AttendanceDayService attendanceDayService;
 
-    /**
-     * 查询某周考勤
-     */
-    @GetMapping("/week")
-    public List<AttendanceDay> week(@RequestParam String groupName,
-                                    @RequestParam String startDate,
-                                    @RequestParam String endDate) {
-        return service.queryByWeek(
-                groupName,
-                LocalDate.parse(startDate),
-                LocalDate.parse(endDate)
-        );
+    @GetMapping("/teams")
+    public Result<List<AttendanceTeamDTO>> teams() {
+        return Result.success(attendanceDayService.teams());
     }
 
-    /**
-     * 批量保存（一周）正常出勤数据
-     */
-    @PostMapping("/batchEvent")
-    public void batchEventSave(@RequestBody List<AttendanceEvent> list) {
-        service.batchEvent(list);
+    @GetMapping("/members")
+    public Result<List<AttendanceMemberDTO>> members(@RequestParam Long teamId) {
+        return Result.success(attendanceDayService.members(teamId));
     }
 
-    /**
-     * 批量保存（一周）正常出勤数据
-     */
-    @PostMapping("/batch")
-    public void batchSave(@RequestBody List<AttendanceDay> list) {
-        service.saveOrUpdateBatch(list);
+    @GetMapping("/days")
+    public Result<List<AttendanceDay>> query(AttendanceDayQueryDTO query) {
+        return Result.success(attendanceDayService.query(query));
     }
 
-    /**
-     * 单人单天修改
-     */
-    @PostMapping("/update")
-    public void update(@RequestBody AttendanceDay attendanceDay) {
-        service.updateSingle(attendanceDay);
+    @GetMapping("/days/{id}")
+    public Result<AttendanceDay> detail(@PathVariable Long id) {
+        return Result.success(attendanceDayService.getById(id));
     }
 
-    /**
-     * 导出考勤报表
-     */
-    @GetMapping("/export")
-    public void exportAttendanceReport(@RequestParam String groupName,
-                                      @RequestParam String startDate,
-                                      @RequestParam String endDate,
-                                      HttpServletResponse response) {
-        try {
-            // 转换日期格式
-            LocalDate start = LocalDate.parse(startDate);
-            LocalDate end = LocalDate.parse(endDate);
-            
-            // 生成考勤报表数据
-            List<AttendanceReportDTO> reportList = service.generateAttendanceReport(groupName, start, end);
-            
-            // 生成日期列表
-            List<LocalDate> dateList = new ArrayList<>();
-            LocalDate currentDate = start;
-            while (!currentDate.isAfter(end)) {
-                dateList.add(currentDate);
-                currentDate = currentDate.plusDays(1);
-            }
-            
-            // 转换数据格式
-            List<List<Object>> dataList = new ArrayList<>();
-            int index = 1;
-            for (AttendanceReportDTO report : reportList) {
-                List<Object> rowData = new ArrayList<>();
-                rowData.add(index++);
-                rowData.add(report.getUserName());
-                rowData.add(report.getGroupName());
-                
-                for (LocalDate date : dateList) {
-                    rowData.add(report.getAttendanceByDate(date));
-                }
-                
-                // 添加出勤天数和中班天数
-                rowData.add(report.getAttendanceDays());
-                rowData.add(report.getMiddleShiftDays());
-                
-                dataList.add(rowData);
-            }
-            
-            // 导出Excel
-            String fileName = groupName + "_考勤报表_" + startDate + "_" + endDate;
-            ExportExcelUtil.exportAttendanceExcel(response, fileName, "考勤报表", dataList, dateList);
-        } catch (Exception e) {
-            throw new RuntimeException("导出考勤报表失败: " + e.getMessage());
-        }
+    @PostMapping("/days/batch")
+    public Result<Integer> batchSave(@Valid @RequestBody AttendanceBatchSaveDTO request) {
+        return Result.success(attendanceDayService.batchSave(request));
+    }
+
+    @PutMapping("/days/{id}")
+    public Result<AttendanceDay> update(@PathVariable Long id,
+                                        @Valid @RequestBody AttendanceDaySaveDTO request) {
+        return Result.success(attendanceDayService.update(id, request));
     }
 }

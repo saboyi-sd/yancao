@@ -15,6 +15,29 @@
         </foreach>
     </insert>
 
+    <select id="selectByRecordId" resultType="com.office.yancao.entity.UsageDetail">
+        SELECT
+            id,
+            record_id AS recordId,
+            material_type AS materialType,
+            usage_type AS usageType,
+            quantity,
+            remark
+        FROM usage_detail
+        WHERE record_id = #{recordId}
+        ORDER BY id
+    </select>
+
+    <delete id="deleteByRecordId">
+        DELETE FROM usage_detail WHERE record_id = #{recordId}
+    </delete>
+
+    <select id="sumQuantity" resultType="int">
+        SELECT COALESCE(SUM(quantity), 0)
+        FROM usage_detail
+        WHERE record_id = #{recordId}
+          AND material_type = #{materialType}
+    </select>
 
 
 

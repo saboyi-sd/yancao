@@ -6,6 +6,8 @@
         <id column="id" property="id" />
         <result column="date" property="date" />
         <result column="shift" property="shift" />
+        <result column="class_id" property="classId" />
+        <result column="class_name" property="className" />
         <result column="incoming_large" property="incomingLarge" />
         <result column="incoming_small" property="incomingSmall" />
         <result column="dosing_large" property="dosingLarge" />
@@ -23,10 +25,33 @@
         <result column="updated_time" property="updatedTime" />
     </resultMap>
 
+    <sql id="InventoryColumns">
+        id,
+        date,
+        shift,
+        class_id,
+        class_name,
+        incoming_large,
+        incoming_small,
+        dosing_large,
+        dosing_small,
+        leftover_returned,
+        leftover_large,
+        leftover_small,
+        shell_large_pulled,
+        shell_small_pulled,
+        shell_balance_large,
+        shell_balance_small,
+        created_by,
+        created_time,
+        updated_by,
+        updated_time
+    </sql>
+
     <!-- 查询最近二十天的详细数据 -->
     <select id="selectRecentTwentyDaysData" resultType="com.office.yancao.entity.admin.TobaccoInventory">
         SELECT
-            *
+            <include refid="InventoryColumns"/>
         FROM tobacco_inventory
         WHERE date >= CURDATE() - INTERVAL 30 DAY
         ORDER BY date desc,
@@ -48,10 +73,13 @@
     </select>
 
 <!--    插入一条数据 -->
-    <insert id="insert" parameterType="com.office.yancao.entity.admin.TobaccoInventory">
+    <insert id="insert" parameterType="com.office.yancao.entity.admin.TobaccoInventory"
+            useGeneratedKeys="true" keyProperty="id">
         INSERT INTO tobacco_inventory (
             date,
             shift,
+            class_id,
+            class_name,
             incoming_large,
             incoming_small,
             dosing_large,
@@ -67,6 +95,8 @@
         ) VALUES (
                      #{date, jdbcType=DATE},
                      #{shift},
+                     #{classId},
+                     #{className},
                      #{incomingLarge},
                      #{incomingSmall},
                      #{dosingLarge},
@@ -82,10 +112,85 @@
                  )
     </insert>
 
-    <select id="selectByInventory" resultType="com.office.yancao.entity.admin.TobaccoInventory">
-        SELECT *
+    <select id="countByDateShiftClass" resultType="int">
+        SELECT COUNT(*)
         FROM tobacco_inventory
-        WHERE date  &lt;=  NOW()
+        WHERE date = #{date}
+          AND shift = #{shift}
+          AND class_id = #{classId}
+    </select>
+
+    <select id="countByDateShiftClassExcludingId" resultType="int">
+        SELECT COUNT(*)
+        FROM tobacco_inventory
+        WHERE date = #{date}
+          AND shift = #{shift}
+          AND class_id = #{classId}
+          AND id != #{excludeId}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="TobaccoInventoryResultMap">
+        SELECT
+            <include refid="InventoryColumns"/>
+        FROM tobacco_inventory
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectAllForUpdate" resultMap="TobaccoInventoryResultMap">
+        SELECT
+            <include refid="InventoryColumns"/>
+        FROM tobacco_inventory
+        ORDER BY
+            date ASC,
+            CASE shift
+                WHEN '白班' THEN 1
+                WHEN '中班' THEN 2
+                WHEN '晚班' THEN 3
+                ELSE 4
+            END ASC,
+            id ASC
+        FOR UPDATE
+    </select>
+
+    <update id="update" parameterType="com.office.yancao.entity.admin.TobaccoInventory">
+        UPDATE tobacco_inventory
+        SET date = #{date},
+            shift = #{shift},
+            class_id = #{classId},
+            class_name = #{className},
+            incoming_large = #{incomingLarge},
+            incoming_small = #{incomingSmall},
+            dosing_large = #{dosingLarge},
+            dosing_small = #{dosingSmall},
+            shell_large_pulled = #{shellLargePulled},
+            shell_small_pulled = #{shellSmallPulled},
+            updated_by = #{updatedBy},
+            updated_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateBalances">
+        UPDATE tobacco_inventory
+        SET leftover_large = #{leftoverLarge},
+            leftover_small = #{leftoverSmall},
+            shell_balance_large = #{shellBalanceLarge},
+            shell_balance_small = #{shellBalanceSmall},
+            updated_by = #{updatedBy},
+            updated_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tobacco_inventory
+        WHERE id = #{id}
+    </delete>
+
+    <select id="selectByInventory" resultType="com.office.yancao.entity.admin.TobaccoInventory">
+        SELECT
+            <include refid="InventoryColumns"/>
+        FROM tobacco_inventory
+        WHERE date &lt;= CURDATE()
         ORDER BY
         date DESC,
         CASE
@@ -94,7 +199,52 @@
         WHEN shift = '晚班' THEN 3
         ELSE 0
         END DESC
-        LIMIT 1;
+        , id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByDateShiftClass" resultType="com.office.yancao.entity.admin.TobaccoInventory">
+        SELECT
+            <include refid="InventoryColumns"/>
+        FROM tobacco_inventory
+        WHERE class_id = #{classId}
+          AND date = #{date}
+          AND shift = #{shift}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPreviousRecord" resultType="com.office.yancao.entity.admin.TobaccoInventory">
+        SELECT
+            <include refid="InventoryColumns"/>
+        FROM tobacco_inventory
+        WHERE (
+              date &lt; #{date}
+              OR (
+                  date = #{date}
+                  AND CASE shift
+                      WHEN '白班' THEN 1
+                      WHEN '中班' THEN 2
+                      WHEN '晚班' THEN 3
+                      ELSE 0
+                  END &lt; CASE #{shift}
+                      WHEN '白班' THEN 1
+                      WHEN '中班' THEN 2
+                      WHEN '晚班' THEN 3
+                      ELSE 0
+                  END
+              )
+          )
+        ORDER BY
+            date DESC,
+            CASE shift
+                WHEN '晚班' THEN 3
+                WHEN '中班' THEN 2
+                WHEN '白班' THEN 1
+                ELSE 0
+            END DESC,
+            id DESC
+        LIMIT 1
     </select>
 
 </mapper>

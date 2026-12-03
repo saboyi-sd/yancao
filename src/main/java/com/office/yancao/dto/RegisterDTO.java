@@ -1,5 +1,7 @@
 package com.office.yancao.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.office.yancao.untils.FlexibleLocalDateDeserializer;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,8 +15,10 @@ import java.time.LocalDate;
 @Setter
 public class RegisterDTO {
     private String username;    // 用户名
+    private String employeeId;  // 工号，用于登录
     private String password;    // 密码
     private String phone;       // 手机号
+    @JsonDeserialize(using = FlexibleLocalDateDeserializer.class)
     private LocalDate birthday; // 生日
     private Long departmentId;  // 部门ID
     private String classes;     // 班次

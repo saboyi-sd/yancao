@@ -7,6 +7,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -20,18 +22,24 @@ public class AttendanceEvent {
 
     private Long id;
 
+    /** 关联日考勤ID */
+    private Long attendanceDayId;
+
     @ExcelProperty("员工ID")
     private Long userId;
 
     @ExcelProperty("员工姓名")
     private String userName;
 
+    /** 所属班组ID */
+    private Long teamId;
+
     @ExcelProperty("班组")
     private String groupName;
 
     @ExcelProperty("考勤日期")
     @JsonFormat(pattern = "yyyy-MM-dd")
-    private String attendanceDate; // 或者用 LocalDate
+    private LocalDate attendanceDate;
 
     @ExcelProperty("事件类型")
     private String eventType;
@@ -48,7 +56,7 @@ public class AttendanceEvent {
     private LocalDateTime endTime;
 
     @ExcelProperty("持续小时数")
-    private Double durationHours;
+    private BigDecimal durationHours;
 
     @ExcelProperty("创建人ID")
     private Long createBy;
@@ -56,6 +64,15 @@ public class AttendanceEvent {
     @ExcelProperty("创建时间")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
+
+    /** 最后修改人 */
+    private Long updatedBy;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime updateTime;
+
+    /** 是否作废 */
+    private Integer voidFlag;
 
     @ExcelProperty("备注")
     private String remark;

@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
 <mapper namespace="com.office.yancao.mapper.admin.AttendanceEventMapper">
 
     <resultMap id="BaseResultMap" type="com.office.yancao.entity.admin.AttendanceEvent">
         <id column="id" property="id"/>
+        <result column="attendance_day_id" property="attendanceDayId"/>
         <result column="user_id" property="userId"/>
         <result column="user_name" property="userName"/>
+        <result column="team_id" property="teamId"/>
         <result column="group_name" property="groupName"/>
         <result column="attendance_date" property="attendanceDate"/>
         <result column="event_type" property="eventType"/>
@@ -15,22 +20,117 @@
         <result column="duration_hours" property="durationHours"/>
         <result column="create_by" property="createBy"/>
         <result column="create_time" property="createTime"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="void_flag" property="voidFlag"/>
         <result column="remark" property="remark"/>
     </resultMap>
 
-    <sql id="Base_Column_List">
-        id, user_id, user_name, group_name, attendance_date, event_type, start_time, end_time, duration_hours, create_time, remark, shift_type, create_by
+    <resultMap id="MonthlyTotalMap" type="com.office.yancao.dto.admin.AttendanceEventMonthlyTotalDTO">
+        <id column="user_id" property="userId"/>
+        <result column="extend_hours" property="extendHours"/>
+        <result column="temp_leave_hours" property="tempLeaveHours"/>
+        <result column="vacation_hours" property="vacationHours"/>
+    </resultMap>
+
+    <sql id="BaseColumns">
+        id, attendance_day_id, user_id, user_name, team_id, group_name,
+        attendance_date, event_type, shift_type, start_time, end_time,
+        duration_hours, create_by, create_time, updated_by, update_time,
+        void_flag, remark
     </sql>
 
-    <insert id="insertBatch" parameterType="java.util.List">
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM attendance_event
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByQuery" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM attendance_event
+        <where>
+            void_flag = 0
+            <if test="query.teamId != null">
+                AND team_id = #{query.teamId}
+            </if>
+            <if test="query.userId != null">
+                AND user_id = #{query.userId}
+            </if>
+            <if test="query.eventType != null and query.eventType != ''">
+                AND event_type = #{query.eventType}
+            </if>
+            <if test="query.startDate != null">
+                AND attendance_date &gt;= #{query.startDate}
+            </if>
+            <if test="query.endDate != null">
+                AND attendance_date &lt;= #{query.endDate}
+            </if>
+        </where>
+        ORDER BY attendance_date DESC, start_time DESC, id DESC
+    </select>
+
+    <select id="selectForExport" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM attendance_event
+        WHERE void_flag = 0
+          AND team_id = #{teamId}
+          AND attendance_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY attendance_date, user_name, start_time
+    </select>
+
+    <select id="selectMonthlyTotals" resultMap="MonthlyTotalMap">
+        SELECT
+            user_id,
+            IFNULL(SUM(CASE WHEN event_type = 'EXTEND' THEN duration_hours ELSE 0 END), 0) AS extend_hours,
+            IFNULL(SUM(CASE WHEN event_type = 'TEMP_LEAVE' THEN duration_hours ELSE 0 END), 0) AS temp_leave_hours,
+            IFNULL(SUM(CASE WHEN event_type = 'VACATION' THEN duration_hours ELSE 0 END), 0) AS vacation_hours
+        FROM attendance_event
+        WHERE void_flag = 0
+          AND team_id = #{teamId}
+          AND attendance_date BETWEEN #{startDate} AND #{endDate}
+        GROUP BY user_id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance_event (
-        user_id, user_name, group_name, attendance_date, event_type, start_time, end_time, duration_hours, remark, shift_type, create_by
-        ) VALUES
-        <foreach collection="attendanceEvents" item="item" separator=",">
-            (
-            #{item.userId}, #{item.userName},#{item.groupName}, #{item.attendanceDate}, #{item.eventType}, #{item.startTime}, #{item.endTime}, #{item.durationHours}, #{item.remark}, #{item.shiftType}, #{createBy}
-            )
-        </foreach>
+            attendance_day_id, user_id, user_name, team_id, group_name,
+            attendance_date, shift_type, event_type, start_time, end_time,
+            duration_hours, remark, create_by
+        ) VALUES (
+            #{attendanceDayId}, #{userId}, #{userName}, #{teamId}, #{groupName},
+            #{attendanceDate}, #{shiftType}, #{eventType}, #{startTime}, #{endTime},
+            #{durationHours}, #{remark}, #{createBy}
+        )
     </insert>
+
+    <update id="update">
+        UPDATE attendance_event
+        SET attendance_day_id = #{attendanceDayId},
+            user_id = #{userId},
+            user_name = #{userName},
+            team_id = #{teamId},
+            group_name = #{groupName},
+            attendance_date = #{attendanceDate},
+            shift_type = #{shiftType},
+            event_type = #{eventType},
+            start_time = #{startTime},
+            end_time = #{endTime},
+            duration_hours = #{durationHours},
+            remark = #{remark},
+            updated_by = #{updatedBy},
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND void_flag = 0
+    </update>
+
+    <update id="voidById">
+        UPDATE attendance_event
+        SET void_flag = 1,
+            updated_by = #{updatedBy},
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND void_flag = 0
+    </update>
 
 </mapper>

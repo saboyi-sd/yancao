@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.VerificationStepConfigMapper">
+    <select id="selectByCode" resultType="com.office.yancao.entity.VerificationStepConfig">
+        SELECT step_code, step_name, step_order, required_role_code, scope_type, status
+        FROM verification_step_config
+        WHERE step_code = #{stepCode}
+          AND status = 1
+        LIMIT 1
+    </select>
+</mapper>

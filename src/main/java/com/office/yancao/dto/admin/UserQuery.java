@@ -7,7 +7,7 @@ public class UserQuery {
     private Integer pageNum = 1;
     private Integer pageSize = 10;
     private String position;
-    private String classes;
+    private Long userId;
     private String role;
     private String username;
 }

@@ -24,7 +24,13 @@ public interface DottleBatchMapper {
                              @Param("remainingBags") Integer remainingBags,
                              @Param("remainingWeight") BigDecimal remainingWeight);
 
-    void insert(DottleBatch batch);
+    int insert(DottleBatch batch);
+
+    DottleBatch selectByIdForUpdate(@Param("id") Long id);
+
+    int update(DottleBatch batch);
+
+    int deleteById(@Param("id") Long id);
 
     List<DottleBatch> queryAdminBatch(Map<String, Object> params);
 

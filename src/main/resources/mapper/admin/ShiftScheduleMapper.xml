@@ -25,13 +25,25 @@
         )
     </select>
 
-    <!-- 手动设置：先删后插（或 ON DUPLICATE KEY UPDATE） -->
-    <insert id="upsertManual">
+    <!-- 单条排班：插入或更新 -->
+    <insert id="upsert">
         INSERT INTO shift_schedule (schedule_date, team, shift_type, is_manual)
-        VALUES (#{record.scheduleDate}, #{record.team}, #{record.shiftType}, 1)
+        VALUES (#{record.scheduleDate}, #{record.team}, #{record.shiftType}, #{record.manual})
         ON DUPLICATE KEY UPDATE
         shift_type = VALUES(shift_type),
-        is_manual = 1
+        is_manual = VALUES(is_manual)
+    </insert>
+
+    <!-- 批量排班：插入或更新 -->
+    <insert id="batchUpsert">
+        INSERT INTO shift_schedule (schedule_date, team, shift_type, is_manual)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.scheduleDate}, #{item.team}, #{item.shiftType}, #{item.manual})
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+        shift_type = VALUES(shift_type),
+        is_manual = VALUES(is_manual)
     </insert>
 
     <!-- 批量插入自动排班（忽略已存在的） -->
@@ -60,6 +72,13 @@
     <!-- 根据ID删除 -->
     <delete id="deleteById">
         DELETE FROM shift_schedule WHERE id = #{id}
+    </delete>
+
+    <!-- 仅删除日期范围内的自动排班，避免覆盖人工调整 -->
+    <delete id="deleteAutoByDateRange">
+        DELETE FROM shift_schedule
+        WHERE schedule_date BETWEEN #{startDate} AND #{endDate}
+          AND is_manual = 0
     </delete>
 
     <!-- 批量插入 -->

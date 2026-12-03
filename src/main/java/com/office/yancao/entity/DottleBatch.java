@@ -49,6 +49,11 @@ public class DottleBatch {
 
     private String operator;
 
+    // 回填：烟丝净重 / 最后剩余说明（递减法逐袋称重）
+    private BigDecimal netWeightKg;     // 回填烟丝净重(kg)
+    private BigDecimal lastRemainKg;     // 最后剩余重量
+    private String lastRemainType;      // packaging / lastbag / other
+    private String lastRemainNote;      // 补充说明
 
     private LocalDateTime createTime;
 

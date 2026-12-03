@@ -9,51 +9,84 @@
         <id property="id" column="id"/>
         <result property="userId" column="user_id"/>
         <result property="userName" column="user_name"/>
+        <result property="teamId" column="team_id"/>
         <result property="groupName" column="group_name"/>
         <result property="attendanceDate" column="attendance_date"/>
         <result property="shiftType" column="shift_type"/>
         <result property="workStatus" column="work_status"/>
+        <result property="attendanceDays" column="attendance_days"/>
         <result property="remark" column="remark"/>
         <result property="createBy" column="create_by"/>
         <result property="createTime" column="create_time"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updateTime" column="update_time"/>
     </resultMap>
 
+    <sql id="AttendanceDayColumns">
+        id, user_id, user_name, team_id, group_name, attendance_date,
+        shift_type, work_status, attendance_days, remark,
+        create_by, create_time, updated_by, update_time
+    </sql>
+
+    <select id="selectById" resultMap="AttendanceDayMap">
+        SELECT <include refid="AttendanceDayColumns"/>
+        FROM attendance_day
+        WHERE id = #{id}
+    </select>
+
     <select id="selectByUserAndDate" resultMap="AttendanceDayMap">
-        SELECT * FROM attendance_day
-        WHERE user_id = #{userId}
-          AND attendance_date = #{date}
-    </select>
-
-    <select id="selectByGroupAndDateRange" resultMap="AttendanceDayMap">
-        SELECT * FROM attendance_day
-        WHERE group_name = #{groupName}
-          AND attendance_date BETWEEN #{startDate} AND #{endDate}
-        ORDER BY attendance_date, user_id
-    </select>
-
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO attendance_day
-        (user_id, user_name, group_name, attendance_date,
-         shift_type, work_status, remark, create_by)
-        VALUES
-        (#{userId}, #{userName}, #{groupName}, #{attendanceDate},
-         #{shiftType}, #{workStatus}, #{remark}, #{createBy})
-    </insert>
-
-    <update id="update">
-        UPDATE attendance_day
-        SET
-            shift_type = #{shiftType},
-            work_status = #{workStatus},
-            remark = #{remark}
+        SELECT <include refid="AttendanceDayColumns"/>
+        FROM attendance_day
         WHERE user_id = #{userId}
           AND attendance_date = #{attendanceDate}
-    </update>
+        LIMIT 1
+    </select>
 
-    <delete id="deleteByUserAndDate">
-        DELETE FROM attendance_day
-        WHERE user_id = #{userId}
-          AND attendance_date = #{date}
-    </delete>
+    <select id="selectByQuery" resultMap="AttendanceDayMap">
+        SELECT <include refid="AttendanceDayColumns"/>
+        FROM attendance_day
+        <where>
+            <if test="query.teamId != null">
+                AND team_id = #{query.teamId}
+            </if>
+            <if test="query.userId != null">
+                AND user_id = #{query.userId}
+            </if>
+            <if test="query.startDate != null">
+                AND attendance_date &gt;= #{query.startDate}
+            </if>
+            <if test="query.endDate != null">
+                AND attendance_date &lt;= #{query.endDate}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (
+                    user_name LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR group_name LIKE CONCAT('%', #{query.keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY attendance_date, team_id, user_id
+    </select>
+
+    <insert id="upsert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attendance_day (
+            user_id, user_name, team_id, group_name, attendance_date,
+            shift_type, work_status, attendance_days, remark, create_by
+        ) VALUES (
+            #{userId}, #{userName}, #{teamId}, #{groupName}, #{attendanceDate},
+            #{shiftType}, #{workStatus}, #{attendanceDays}, #{remark}, #{createBy}
+        )
+        ON DUPLICATE KEY UPDATE
+            user_name = VALUES(user_name),
+            team_id = VALUES(team_id),
+            group_name = VALUES(group_name),
+            shift_type = VALUES(shift_type),
+            work_status = VALUES(work_status),
+            attendance_days = VALUES(attendance_days),
+            remark = VALUES(remark),
+            updated_by = #{updatedBy},
+            update_time = CURRENT_TIMESTAMP,
+            id = LAST_INSERT_ID(id)
+    </insert>
 
 </mapper>

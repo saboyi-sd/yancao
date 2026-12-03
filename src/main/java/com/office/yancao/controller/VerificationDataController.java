@@ -2,21 +2,25 @@ package com.office.yancao.controller;
 
 import com.office.yancao.entity.VerificationData;
 import com.office.yancao.service.VerificationDataService;
+import com.office.yancao.service.VerificationWorkflowService;
+import com.office.yancao.service.WorkOrderService;
 import com.office.yancao.untils.Result;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/verification")
+@RequiredArgsConstructor
 public class VerificationDataController {
 
-    @Autowired
-    private VerificationDataService verificationDataService;
+    private final VerificationDataService verificationDataService;
+    private final VerificationWorkflowService verificationWorkflowService;
+    private final WorkOrderService workOrderService;
 
     @PostMapping("/save")
     public Result<String> create(@RequestBody VerificationData data) {
-        verificationDataService.save(data);
+        verificationWorkflowService.submitOperatorData(data);
         return Result.success("保存成功");
     }
 
@@ -26,7 +30,9 @@ public class VerificationDataController {
     public Result<VerificationData> getByBatchIdAndSegment(
             @RequestParam String batchId,
             @RequestParam String segment) {
+        workOrderService.getDetailByBatch(batchId);
         return Result.success(verificationDataService.getLatestByBatchIdAndSegment(batchId, segment));
     }
+
 
 }

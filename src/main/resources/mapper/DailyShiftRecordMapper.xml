@@ -17,6 +17,20 @@
 
     </resultMap>
 
+    <sql id="BaseColumns">
+        id,
+        record_date,
+        classes,
+        production_box,
+        production_board,
+        surplus_box,
+        surplus_board,
+        yesterday_surplus_box,
+        yesterday_surplus_board,
+        created_time,
+        created_id
+    </sql>
+
     <!-- 插入记录 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO daily_shift_record (
@@ -45,43 +59,176 @@
     <!-- 根据日期查询 -->
     <select id="selectLatestBefore" resultMap="BaseResultMap">
         SELECT
-           *
+            <include refid="BaseColumns"/>
         FROM daily_shift_record
         WHERE record_date &lt;= #{beforeDate}
         ORDER BY record_date DESC
             LIMIT 1
     </select>
 
+    <select id="selectLatestOnOrBeforeDate" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date &lt;= #{date}
+        ORDER BY record_date DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByDateAndClass" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date &gt;= #{date}
+          AND record_date &lt; DATE_ADD(#{date}, INTERVAL 1 DAY)
+          AND classes = #{classes}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestGlobalBeforeRecord" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date &lt; #{date}
+           OR (
+               record_date = #{date}
+               <if test="excludeId != null">
+                   AND id &lt; #{excludeId}
+               </if>
+           )
+        ORDER BY record_date DESC, id DESC
+        LIMIT 1
+    </select>
+
     <select id="selectTargetDate" resultMap="BaseResultMap">
         SELECT
-            *
+            <include refid="BaseColumns"/>
         FROM daily_shift_record
         WHERE record_date = #{targetDate}
         ORDER BY record_date DESC
             LIMIT 1
     </select>
 
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectTargetDateAndClass" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date >= #{targetDate}
+          AND record_date &lt; DATE_ADD(#{targetDate}, INTERVAL 1 DAY)
+          AND classes = #{classes}
+        ORDER BY id
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestBeforeAndClass" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date &lt; #{beforeDate}
+          AND classes = #{classes}
+        ORDER BY record_date DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByClassOrderByDate" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE classes = #{classes}
+        ORDER BY record_date, id
+    </select>
+
+    <select id="selectAllOrderByDate" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        ORDER BY record_date, id
+    </select>
+
+    <update id="update">
+        UPDATE daily_shift_record
+        SET record_date = #{recordDate},
+            classes = #{classes},
+            production_box = #{productionBox},
+            production_board = #{productionBoard},
+            surplus_box = #{surplusBox},
+            surplus_board = #{surplusBoard},
+            yesterday_surplus_box = #{yesterdaySurplusBox},
+            yesterday_surplus_board = #{yesterdaySurplusBoard}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateBalances">
+        UPDATE daily_shift_record
+        SET yesterday_surplus_box = #{yesterdaySurplusBox},
+            yesterday_surplus_board = #{yesterdaySurplusBoard},
+            surplus_box = #{surplusBox},
+            surplus_board = #{surplusBoard}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM daily_shift_record WHERE id = #{id}
+    </delete>
+
     <!-- 查询某日所有班组记录（用于导出） -->
     <select id="selectByDate" resultMap="BaseResultMap">
-        SELECT * FROM daily_shift_record
-        WHERE record_date = #{date}
+        SELECT
+            <include refid="BaseColumns"/>
+        FROM daily_shift_record
+        WHERE record_date >= #{date}
+          AND record_date &lt; DATE_ADD(#{date}, INTERVAL 1 DAY)
         ORDER BY FIELD(classes, '甲班', '乙班')
     </select>
 
     <!-- 查询箱皮结算记录（支持条件筛选，分页由PageHelper自动处理） -->
-    <select id="selectBoxSettlementRecords" resultMap="BaseResultMap">
-        SELECT * FROM daily_shift_record
+    <select id="selectBoxSettlementRecords" resultType="com.office.yancao.dto.BoxRecordListDTO">
+        SELECT
+            record.id,
+            record.record_date AS recordDate,
+            record.classes,
+            record.production_box AS productionBox,
+            record.production_board AS productionBoard,
+            COALESCE((
+                SELECT SUM(detail.quantity)
+                FROM usage_detail detail
+                WHERE detail.record_id = record.id
+                  AND detail.material_type = 'useBox'
+            ), 0) AS usedBox,
+            COALESCE((
+                SELECT SUM(detail.quantity)
+                FROM usage_detail detail
+                WHERE detail.record_id = record.id
+                  AND detail.material_type = 'board'
+            ), 0) AS usedBoard,
+            record.surplus_box AS surplusBox,
+            record.surplus_board AS surplusBoard,
+            record.yesterday_surplus_box AS yesterdaySurplusBox,
+            record.yesterday_surplus_board AS yesterdaySurplusBoard,
+            record.created_id AS createdId,
+            creator.username AS createdName,
+            record.created_time AS createdTime
+        FROM daily_shift_record record
+        LEFT JOIN t_user creator ON creator.id = record.created_id
         WHERE 1=1
         <if test="classes != null and classes != ''">
-            AND classes = #{classes}
+            AND record.classes = #{classes}
         </if>
         <if test="startDate != null">
-            AND record_date >= #{startDate}
+            AND record.record_date >= #{startDate}
         </if>
         <if test="endDate != null">
-            AND record_date &lt;= #{endDate}
+            AND record.record_date &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
         </if>
-        ORDER BY record_date DESC, FIELD(classes, '甲班', '乙班')
+        ORDER BY record.record_date DESC, record.id DESC
     </select>
 
     <!-- 查询箱皮结算记录总数（用于分页） -->
@@ -96,7 +243,7 @@
             AND record_date >= #{startDate}
         </if>
         <if test="endDate != null">
-            AND record_date &lt;= #{endDate}
+            AND record_date &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
         </if>
     </select>
 

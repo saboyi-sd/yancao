@@ -13,6 +13,8 @@ public interface LearningResourceMapper {
 
     int insert(LearningResource resource);
 
+    int update(LearningResource resource);
+
     LearningResource selectById(Long id);
 
     List<LearningResource> selectPage(LearningResourceQueryDTO learningResourceQueryDTO);

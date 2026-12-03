@@ -1,61 +1,97 @@
 package com.office.yancao.controller.admin;
 
-import com.github.pagehelper.PageInfo;
-import com.office.yancao.dto.admin.UserQuery;
-import com.office.yancao.entity.User;
-import com.office.yancao.mapper.UserMapper;
+import com.office.yancao.dto.OrgOptionDTO;
+import com.office.yancao.dto.OrgRoleOptionDTO;
+import com.office.yancao.dto.PostOptionDTO;
+import com.office.yancao.dto.UserCreateDTO;
+import com.office.yancao.dto.UserUpdateDTO;
 import com.office.yancao.service.UserService;
 import com.office.yancao.untils.JwtUtil;
 import com.office.yancao.untils.Result;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.List;
 
 @RequestMapping("/api/userAdmin")
 @RestController
+@RequiredArgsConstructor
 public class UserAdminController {
 
-    @Autowired
-    private UserService userService;
+    private final UserService userService;
+    private final JwtUtil jwtUtil;
 
-    @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
-    private UserMapper userMapper;
-
-    /**
-     * 获取用户列表（分页+条件查询）
-     */
-    @GetMapping("/list")
-    public Result<PageInfo<User>> getUserList(UserQuery query) {
-        try {
-            PageInfo<User> pageInfo = userService.getUserList(query);
-            return Result.success(pageInfo);
-        } catch (Exception e) {
-            return Result.fail("查询失败: " + e.getMessage());
+    @PostMapping("/add")
+    public Result<Long> addUser(@RequestBody UserCreateDTO dto, HttpServletRequest request) {
+        Long userId = resolveCurrentUserId(request);
+        if (userId == null) {
+            return Result.fail(401, "登录状态已失效");
         }
+        if (!userService.canCreateUser(userId)) {
+            return Result.fail(403, "没有权限新增员工");
+        }
+        try {
+            Long createdUserId = userService.addUser(dto);
+            return Result.success(createdUserId);
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        } catch (Exception e) {
+            return Result.fail("新增员工失败");
+        }
+    }
+
+    @GetMapping("/org/options")
+    public Result<List<OrgOptionDTO>> getOrgOptions(@RequestParam(required = false) String orgType) {
+        return Result.success(userService.getOrgOptions(orgType));
+    }
+
+    @GetMapping("/org/roles")
+    public Result<List<OrgRoleOptionDTO>> getOrgRoleOptions(@RequestParam String orgType) {
+        return Result.success(userService.getOrgRoleOptions(orgType));
+    }
+
+    @GetMapping("/post/options")
+    public Result<List<PostOptionDTO>> getPostOptions() {
+        return Result.success(userService.getPostOptions());
     }
 
     @PutMapping("/update")
-    public Result<Void> updateUserInfo(@RequestBody User user, HttpServletRequest request) {
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7); // 去掉 "Bearer " 前缀
+    public Result<Void> updateUserInfo(@RequestBody UserUpdateDTO user, HttpServletRequest request) {
+        Long userId = resolveCurrentUserId(request);
+        if (userId == null) {
+            return Result.fail(401, "登录状态已失效");
         }
-        String userId = jwtUtil.getUserIdFromToken(token); // 调用工具类方法
-        User usersById = userMapper.getUsersById(Long.valueOf(userId));
-        if (!usersById.getClasses().equals("管理组") && Long.valueOf(userId) != user.getId()){
-            return Result.fail("没有权限修改别人信息");
+        if (!userService.canManageUser(userId, user.getId())) {
+            return Result.fail(403, "没有权限修改别人信息");
         }
         try {
-            System.out.println(usersById.getId());
-            int i = userService.updateUserInfo(user);
+            userService.updateUser(user);
             return Result.success();
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
         } catch (Exception e) {
-            return Result.fail("查询失败: " + e.getMessage());
+            return Result.fail("修改员工失败");
         }
     }
 
+    private Long resolveCurrentUserId(HttpServletRequest request) {
+        String token = resolveToken(request);
+        if (token == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(jwtUtil.getUserIdFromToken(token));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        String token = request.getHeader("Authorization");
+        if (token == null || token.trim().isEmpty()) {
+            return null;
+        }
+        return token.startsWith("Bearer ") ? token.substring(7) : token;
+    }
 }

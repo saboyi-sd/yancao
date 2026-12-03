@@ -2,83 +2,291 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.office.yancao.mapper.UserMapper">
 
+    <sql id="UserProfileColumns">
+        SELECT
+            u.id,
+            u.username,
+            u.password_hash AS password,
+            u.phone,
+            u.birthday,
+            u.role,
+            u.status,
+            COALESCE((
+                SELECT workshop.org_name
+                FROM t_user_org workshop_user
+                JOIN t_org workshop ON workshop.id = workshop_user.org_id
+                WHERE workshop_user.user_id = u.id
+                  AND workshop_user.relation_type = 'workshop'
+                  AND workshop_user.is_current = 1
+                ORDER BY workshop.id
+                LIMIT 1
+            ), '制丝车间') AS department,
+            (
+                SELECT team.id
+                FROM t_user_org team_user
+                JOIN t_org team ON team.id = team_user.org_id
+                WHERE team_user.user_id = u.id
+                  AND team_user.relation_type = 'team'
+                  AND team_user.is_current = 1
+                ORDER BY team_user.id
+                LIMIT 1
+            ) AS classId,
+            (
+                SELECT team.org_name
+                FROM t_user_org team_user
+                JOIN t_org team ON team.id = team_user.org_id
+                WHERE team_user.user_id = u.id
+                  AND team_user.relation_type = 'team'
+                  AND team_user.is_current = 1
+                ORDER BY team_user.id
+                LIMIT 1
+            ) AS classes,
+            (
+                SELECT team_role.role_name
+                FROM t_user_org team_user
+                JOIN t_org_role team_role ON team_role.id = team_user.role_id
+                WHERE team_user.user_id = u.id
+                  AND team_user.relation_type = 'team'
+                  AND team_user.is_current = 1
+                ORDER BY team_user.id
+                LIMIT 1
+            ) AS classRole,
+            (
+                SELECT management.id
+                FROM t_user_org management_user
+                JOIN t_org management ON management.id = management_user.org_id
+                WHERE management_user.user_id = u.id
+                  AND management_user.relation_type = 'management'
+                  AND management_user.is_current = 1
+                ORDER BY management_user.id
+                LIMIT 1
+            ) AS groupId,
+            (
+                SELECT management.org_name
+                FROM t_user_org management_user
+                JOIN t_org management ON management.id = management_user.org_id
+                WHERE management_user.user_id = u.id
+                  AND management_user.relation_type = 'management'
+                  AND management_user.is_current = 1
+                ORDER BY management_user.id
+                LIMIT 1
+            ) AS groupName,
+            (
+                SELECT management_role.role_name
+                FROM t_user_org management_user
+                JOIN t_org_role management_role ON management_role.id = management_user.role_id
+                WHERE management_user.user_id = u.id
+                  AND management_user.relation_type = 'management'
+                  AND management_user.is_current = 1
+                ORDER BY management_user.id
+                LIMIT 1
+            ) AS groupRole,
+            (
+                SELECT section.org_name
+                FROM t_user_post user_post
+                JOIN t_post main_post ON main_post.id = user_post.post_id
+                JOIN t_org section ON section.id = main_post.section_id
+                WHERE user_post.user_id = u.id
+                  AND user_post.assignment_type = 'PRIMARY'
+                  AND user_post.is_current = 1
+                ORDER BY user_post.id
+                LIMIT 1
+            ) AS section,
+            (
+                SELECT party.id
+                FROM t_user_org party_user
+                JOIN t_org party ON party.id = party_user.org_id
+                WHERE party_user.user_id = u.id
+                  AND party_user.relation_type = 'party_branch'
+                  AND party_user.is_current = 1
+                ORDER BY party_user.id
+                LIMIT 1
+            ) AS partyId,
+            (
+                SELECT party.org_name
+                FROM t_user_org party_user
+                JOIN t_org party ON party.id = party_user.org_id
+                WHERE party_user.user_id = u.id
+                  AND party_user.relation_type = 'party_branch'
+                  AND party_user.is_current = 1
+                ORDER BY party_user.id
+                LIMIT 1
+            ) AS party,
+            (
+                SELECT party_role.role_name
+                FROM t_user_org party_user
+                JOIN t_org_role party_role ON party_role.id = party_user.role_id
+                WHERE party_user.user_id = u.id
+                  AND party_user.relation_type = 'party_branch'
+                  AND party_user.is_current = 1
+                ORDER BY party_user.id
+                LIMIT 1
+            ) AS partyRole,
+            (
+                SELECT user_post.line_code
+                FROM t_user_post user_post
+                WHERE user_post.user_id = u.id
+                  AND user_post.assignment_type = 'PRIMARY'
+                  AND user_post.is_current = 1
+                ORDER BY user_post.id
+                LIMIT 1
+            ) AS line,
+            COALESCE(
+                (
+                    SELECT main_post.post_name
+                    FROM t_user_post user_post
+                    JOIN t_post main_post ON main_post.id = user_post.post_id
+                    WHERE user_post.user_id = u.id
+                      AND user_post.assignment_type = 'PRIMARY'
+                      AND user_post.is_current = 1
+                    ORDER BY user_post.id
+                    LIMIT 1
+                ),
+                (
+                    SELECT team_role.role_name
+                    FROM t_user_org team_user
+                    JOIN t_org_role team_role ON team_role.id = team_user.role_id
+                    WHERE team_user.user_id = u.id
+                      AND team_user.relation_type = 'team'
+                      AND team_user.is_current = 1
+                    ORDER BY team_user.id
+                    LIMIT 1
+                ),
+                (
+                    SELECT management_role.role_name
+                    FROM t_user_org management_user
+                    JOIN t_org_role management_role ON management_role.id = management_user.role_id
+                    WHERE management_user.user_id = u.id
+                      AND management_user.relation_type = 'management'
+                      AND management_user.is_current = 1
+                    ORDER BY management_user.id
+                    LIMIT 1
+                )
+            ) AS position,
+            (
+                SELECT support_post.post_name
+                FROM t_user_post user_post
+                JOIN t_post support_post ON support_post.id = user_post.post_id
+                WHERE user_post.user_id = u.id
+                  AND user_post.assignment_type = 'SUPPORT'
+                  AND user_post.is_current = 1
+                ORDER BY user_post.id
+                LIMIT 1
+            ) AS supportPosition
+        FROM t_user u
+    </sql>
 
-    <!--  根据用户ID查询用户  -->
     <select id="getUsersById" resultType="com.office.yancao.entity.User">
-        SELECT * FROM user_info WHERE id = #{userId}
+        <include refid="UserProfileColumns"/>
+        WHERE u.id = #{userId}
     </select>
-    <!--  根据用户名查询用户  -->
+
+    <select id="getUserByAccount" resultType="com.office.yancao.entity.User">
+        <include refid="UserProfileColumns"/>
+        WHERE u.employee_id = #{account}
+           OR u.phone = #{account}
+        LIMIT 1
+    </select>
+
     <select id="getUserByUsername" resultType="com.office.yancao.entity.User">
-        SELECT * FROM user_info WHERE username = #{username}
+        <include refid="UserProfileColumns"/>
+        WHERE u.username = #{username}
+        LIMIT 1
     </select>
-    <!--  插入用户信息  -->
-    <insert id="insertUser" parameterType="com.office.yancao.entity.User" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO user_info
-    (username, password, phone, position, role, classes, section, party, member, department, support_position, birthday, line )
-    VALUES ( #{username}, #{password}, #{phone}, #{position}, #{role}, #{classes}, #{section}, #{party}, #{member}, #{department}, #{support_position}, #{birthday}, #{line} ) </insert>
-    <!--  插入用户部门关联关系  -->
-    <insert id="insertUserDepartment">
-         INSERT INTO user_department ( user_id, department_id )
-         VALUES ( #{userId}, #{departmentId} )
-     </insert>
-    <!--  根据用户ID查询用户所在班级  -->
+
     <select id="getUserClassById" resultType="java.lang.String">
-        SELECT classes FROM user_info WHERE id = #{userId}
+        SELECT org.org_name
+        FROM t_user_org user_org
+        JOIN t_org org ON org.id = user_org.org_id
+        WHERE user_org.user_id = #{userId}
+          AND user_org.is_current = 1
+          AND user_org.relation_type IN ('team', 'management')
+        ORDER BY CASE WHEN user_org.relation_type = 'team' THEN 0 ELSE 1 END,
+                 user_org.id
+        LIMIT 1
     </select>
 
     <select id="listUsers" resultType="com.office.yancao.entity.User">
-        SELECT id, username, password, phone, birthday, position, role, classes, section, line, support_position, party, member, department
-        FROM user_info
-        WHERE role = 'USER'
+        <include refid="UserProfileColumns"/>
+        WHERE u.status IN (1, 2)
+        ORDER BY u.id
     </select>
 
     <select id="getUserByClass" resultType="java.lang.Long">
-        SELECT id
-        FROM user_info
-        WHERE classes = #{classes}
+        SELECT DISTINCT user_org.user_id
+        FROM t_user_org user_org
+        JOIN t_org org ON org.id = user_org.org_id
+        JOIN t_user u ON u.id = user_org.user_id
+        WHERE org.org_name = #{classes}
+          AND user_org.relation_type IN ('team', 'management')
+          AND user_org.is_current = 1
+          AND u.status = 1
+        ORDER BY user_org.user_id
     </select>
 
     <select id="getUserByParty" resultType="java.lang.Long">
-        SELECT id
-        FROM user_info
-        WHERE member = #{member}
+        SELECT DISTINCT user_org.user_id
+        FROM t_user_org user_org
+        JOIN t_org org ON org.id = user_org.org_id
+        JOIN t_user u ON u.id = user_org.user_id
+        WHERE user_org.relation_type = 'party_branch'
+          AND org.org_name = #{party}
+          AND user_org.is_current = 1
+          AND u.status = 1
+        ORDER BY user_org.user_id
     </select>
 
-    <select id="selectUserList" parameterType="com.office.yancao.dto.admin.UserQuery" resultType="com.office.yancao.entity.User">
-        SELECT
-         *
-        FROM user_info
-        <where>
-            <if test="username != null and username != ''">
-                AND username LIKE CONCAT('%', #{username}, '%')
-            </if>
-<!--            <if test="position != null and position != ''">-->
-<!--                AND position = #{position}-->
-<!--            </if>-->
-
-            <if test="classes != null and classes != '' and classes != 'all'">
-                AND classes = #{classes}
-            </if>
-        </where>
+    <select id="canManageUser" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM t_user manager
+            WHERE manager.id = #{managerId}
+              AND manager.status = 1
+              AND (
+                  manager.role = 'ADMIN'
+                  OR manager.id = #{targetUserId}
+                  OR EXISTS(
+                      SELECT 1
+                      FROM t_user_org manager_group
+                      WHERE manager_group.user_id = manager.id
+                        AND manager_group.relation_type = 'management'
+                        AND manager_group.is_current = 1
+                  )
+                  OR EXISTS(
+                      SELECT 1
+                      FROM t_user_org manager_team
+                      JOIN t_org_role team_role ON team_role.id = manager_team.role_id
+                      JOIN t_user_org target_team
+                        ON target_team.org_id = manager_team.org_id
+                       AND target_team.relation_type = 'team'
+                       AND target_team.is_current = 1
+                      WHERE manager_team.user_id = manager.id
+                        AND manager_team.relation_type = 'team'
+                        AND manager_team.is_current = 1
+                        AND target_team.user_id = #{targetUserId}
+                        AND team_role.role_code IN ('TEAM_LEADER', 'DEPUTY_TEAM_LEADER')
+                  )
+              )
+        )
     </select>
 
-    <update id="updateUserInfo" parameterType="com.office.yancao.entity.User">
-        UPDATE user_info
-        <set>
-            <if test="phone != null and phone != ''">phone = #{phone},</if>
-            <if test="username != null and username != ''">username = #{username},</if>
-            <if test="department != null and department != ''">department = #{department},</if>
-            <if test="classes != null and classes != ''">classes = #{classes},</if>
-            <if test="line != null and line != ''">line = #{line},</if>
-            <if test="section != null and section != ''">section = #{section},</if>
-            <if test="position != null and position != ''">position = #{position},</if>
-            <if test="party != null and party != ''">party = #{party},</if>
-            <if test="member != null and member != ''">member = #{member},</if>
-            <if test="supportPosition != null and supportPosition != ''">support_position = #{supportPosition},</if>
-            <if test="birthday != null">birthday = #{birthday},</if>
-
-        </set>
-        WHERE id = #{id}
-    </update>
+    <select id="canCreateUser" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM t_user manager
+            WHERE manager.id = #{managerId}
+              AND manager.status = 1
+              AND (
+                  manager.role = 'ADMIN'
+                  OR EXISTS(
+                      SELECT 1
+                      FROM t_user_org manager_group
+                      WHERE manager_group.user_id = manager.id
+                        AND manager_group.relation_type = 'management'
+                        AND manager_group.is_current = 1
+                  )
+              )
+        )
+    </select>
 
 </mapper>

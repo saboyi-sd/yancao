@@ -1,104 +1,91 @@
 package com.office.yancao.controller;
 
-
+import com.office.yancao.dto.TobaccoGradeDTO;
 import com.office.yancao.entity.TobaccoGrade;
 import com.office.yancao.service.TobaccoGradeService;
 import com.office.yancao.untils.Result;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/tobacco-grade")
+@RequiredArgsConstructor
 public class TobaccoGradeController {
 
-    @Autowired
-    private TobaccoGradeService tobaccoGradeService;
+    private final TobaccoGradeService tobaccoGradeService;
 
-    /**
-     * 查询所有烟品信息
-     */
     @GetMapping("/all")
     public Result<List<TobaccoGrade>> getAllTobaccoGrades() {
-        List<TobaccoGrade> tobaccoGrades = tobaccoGradeService.findAll();
-        return Result.success(tobaccoGrades);
+        return Result.success(tobaccoGradeService.findAll());
     }
 
-    /**
-     * 根据ID查询烟品信息
-     */
+    @GetMapping("/options")
+    public Result<List<TobaccoGrade>> getOptionsByLine(@RequestParam String lineCode) {
+        try {
+            return Result.success(tobaccoGradeService.findOptionsByLine(lineCode));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+    }
+
+    @GetMapping
+    public Result<List<TobaccoGradeDTO>> listAllWithLines() {
+        return Result.success(tobaccoGradeService.findAllWithLines());
+    }
+
     @GetMapping("/{id}")
-    public Result<TobaccoGrade> getTobaccoGradeById(@PathVariable Long id) {
-        TobaccoGrade tobaccoGrade = tobaccoGradeService.findById(id);
-        if (tobaccoGrade != null) {
-            return Result.success(tobaccoGrade);
-        } else {
-            return Result.fail("未找到指定ID的烟品信息");
+    public Result<TobaccoGradeDTO> getTobaccoGradeById(@PathVariable Long id) {
+        try {
+            return Result.success(tobaccoGradeService.findByIdWithLines(id));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(404, e.getMessage());
         }
     }
 
-    /**
-     * 根据牌号名称查询烟品信息
-     */
     @GetMapping("/grade/{gradeName}")
-    public Result<List<TobaccoGrade>> getTobaccoGradesByGradeName(@PathVariable String gradeName) {
-        List<TobaccoGrade> tobaccoGrades = tobaccoGradeService.findByGradeName(gradeName);
-        return Result.success(tobaccoGrades);
+    public Result<List<TobaccoGrade>> getTobaccoGradesByGradeName(
+            @PathVariable String gradeName) {
+        return Result.success(tobaccoGradeService.findByGradeName(gradeName));
     }
 
-    /**
-     * 新增烟品信息
-     */
     @PostMapping
-    public Result<String> addTobaccoGrade(@RequestBody TobaccoGrade tobaccoGrade) {
-        int result = tobaccoGradeService.insert(tobaccoGrade);
-        if (result > 0) {
-            return Result.success("烟品信息添加成功");
-        } else {
-            return Result.fail("烟品信息添加失败");
+    public Result<Long> addTobaccoGrade(@RequestBody TobaccoGradeDTO dto) {
+        try {
+            return Result.success(tobaccoGradeService.create(dto));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
         }
     }
 
-    /**
-     * 更新烟品信息
-     */
     @PutMapping("/{id}")
-    public Result<String> updateTobaccoGrade(@PathVariable Long id, @RequestBody TobaccoGrade tobaccoGrade) {
-        tobaccoGrade.setId(id);
-        int result = tobaccoGradeService.update(tobaccoGrade);
-        if (result > 0) {
-            return Result.success("烟品信息更新成功");
-        } else {
-            return Result.fail("烟品信息更新失败");
+    public Result<Void> updateTobaccoGrade(
+            @PathVariable Long id,
+            @RequestBody TobaccoGradeDTO dto) {
+        try {
+            tobaccoGradeService.update(id, dto);
+            return Result.success();
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
         }
     }
 
-    /**
-     * 删除烟品信息（根据ID）
-     */
     @DeleteMapping("/{id}")
-    public Result<String> deleteTobaccoGrade(@PathVariable Long id) {
-        int result = tobaccoGradeService.deleteById(id);
-        if (result > 0) {
-            return Result.success("烟品信息删除成功");
-        } else {
-            return Result.fail("烟品信息删除失败");
-        }
-    }
-
-    /**
-     * 删除烟品信息（根据牌号名称）
-     */
-    @DeleteMapping("/grade/{gradeName}")
-    public Result<String> deleteTobaccoGradeByGradeName(@PathVariable String gradeName) {
-        int result = tobaccoGradeService.deleteByGradeName(gradeName);
-        if (result > 0) {
-            return Result.success("烟品信息删除成功");
-        } else {
-            return Result.fail("烟品信息删除失败");
+    public Result<Void> deleteTobaccoGrade(@PathVariable Long id) {
+        try {
+            tobaccoGradeService.delete(id);
+            return Result.success();
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
         }
     }
 }
-
-
-

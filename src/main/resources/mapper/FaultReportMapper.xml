@@ -11,12 +11,14 @@
         <result property="type" column="type"/>
         <result property="description" column="description"/>
         <result property="status" column="status"/>
+        <result property="queryTime" column="query_time"/>
         <result property="reportTime" column="report_time"/>
         <result property="repairmanId" column="repairman_id"/>
-        <result property="createdTime" column="created_at"/>
+        <result property="createdTime" column="created_time"/>
         <result property="arrivalTime" column="arrival_time"/>
         <result property="repairTime" column="repair_time"/>
         <result property="durationMinutes" column="duration_minutes"/>
+        <result property="repairNotes" column="repair_notes"/>
     </resultMap>
 
     <!-- 插入故障报告 -->
@@ -65,7 +67,8 @@
             repair_time = NOW(),
             status = #{status},
             duration_minutes = #{durationMinutes},
-            repair_notes = #{repairNotes}
+            repair_notes = #{repairNotes},
+            repairman_id = #{repairmanId}
         WHERE
             id = #{id}
           AND status = 'progress'
@@ -75,7 +78,8 @@
         UPDATE fault_reports
         SET
             query_time = NOW(),
-            status = #{status}
+            status = #{status},
+            repairman_id = #{repairmanId}
         WHERE
             id = #{id}
           AND status = 'reported'
@@ -144,6 +148,51 @@
         </choose>
 
         ORDER BY report_time DESC
+    </select>
+
+    <select id="selectVisibleFaults" resultType="com.office.yancao.dto.FaultRespList">
+        SELECT
+            fault.id,
+            fault.reporter_id AS reporterId,
+            reporter.username AS reporterName,
+            fault.line,
+            fault.section,
+            fault.type,
+            fault.description,
+            fault.status,
+            fault.report_time AS reportTime
+        FROM fault_reports fault
+        LEFT JOIN t_user reporter ON reporter.id = fault.reporter_id
+        WHERE fault.report_time >= CURDATE()
+          AND (
+                #{viewAll} = TRUE
+                OR (#{viewTeamId} IS NOT NULL AND EXISTS (
+                    SELECT 1
+                    FROM t_user_org reporter_team
+                    WHERE reporter_team.user_id = fault.reporter_id
+                      AND reporter_team.relation_type = 'team'
+                      AND reporter_team.is_current = 1
+                      AND reporter_team.org_id = #{viewTeamId}
+                ))
+                OR (#{viewElectrical} = TRUE AND fault.type LIKE '%electrical%')
+                OR (#{viewMechanical} = TRUE AND fault.type LIKE '%mechanical%')
+                OR fault.reporter_id = #{userId}
+          )
+        <choose>
+            <when test="faultType == 'device'">
+                AND (fault.type LIKE '%electrical%' OR fault.type LIKE '%mechanical%')
+            </when>
+            <when test="faultType == 'electrical'">
+                AND fault.type LIKE '%electrical%'
+            </when>
+            <when test="faultType == 'mechanical'">
+                AND fault.type LIKE '%mechanical%'
+            </when>
+            <when test="faultType == 'produce'">
+                AND fault.type IN ('produce', 'quality', 'production')
+            </when>
+        </choose>
+        ORDER BY fault.report_time DESC, fault.id DESC
     </select>
 
 <!--    更新管理员处理质量和生产异常-->
