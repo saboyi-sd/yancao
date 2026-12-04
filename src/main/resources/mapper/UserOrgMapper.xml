@@ -87,6 +87,15 @@
         DELETE FROM t_user_org WHERE user_id = #{userId}
     </delete>
 
+    <update id="deactivateByUserId">
+        UPDATE t_user_org
+        SET is_current = 0,
+            end_date = COALESCE(end_date, CURRENT_DATE),
+            update_time = NOW()
+        WHERE user_id = #{userId}
+          AND is_current = 1
+    </update>
+
     <select id="selectOrgIdByName" resultType="java.lang.Long">
         SELECT id
         FROM t_org

@@ -13,6 +13,8 @@ public interface UserInfoMapper {
 
     int updateUserInfo(UserUpdateDTO userInfo);
 
+    int deactivateById(@Param("id") Long id);
+
     UserInfo selectById(@Param("id") Long id);
 
     UserInfo selectByUsername(@Param("username") String username);

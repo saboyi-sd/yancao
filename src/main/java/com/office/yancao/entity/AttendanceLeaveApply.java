@@ -22,6 +22,9 @@ public class AttendanceLeaveApply {
     
     /** 所在班组 */
     private String groupName;
+
+    /** 请假班次：DAY/MID/NIGHT */
+    private String leaveShiftType;
     
     /** 请假类型：事假/病假/年假/调休 */
     private String leaveType;
@@ -46,4 +49,10 @@ public class AttendanceLeaveApply {
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime createTime;
+
+    /** 班长审批状态，仅用于接口展示 */
+    private String groupApproveStatus;
+
+    /** 主任审批状态，仅用于接口展示 */
+    private String deptApproveStatus;
 }

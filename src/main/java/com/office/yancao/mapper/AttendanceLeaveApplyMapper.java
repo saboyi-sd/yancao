@@ -26,6 +26,10 @@ public interface AttendanceLeaveApplyMapper {
      */
     int update(AttendanceLeaveApply apply);
 
+    int countOverlapping(@Param("userId") Long userId,
+                         @Param("startTime") java.time.LocalDateTime startTime,
+                         @Param("endTime") java.time.LocalDateTime endTime);
+
     /**
      * 根据ID查询请假申请
      * @param id 主键ID

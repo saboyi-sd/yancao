@@ -22,6 +22,14 @@
         WHERE id = #{id}
     </update>
 
+    <update id="deactivateById">
+        UPDATE t_user
+        SET status = 0,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status &lt;&gt; 0
+    </update>
+
     <select id="selectById" resultType="com.office.yancao.entity.UserInfo">
         SELECT id, username, employee_id AS employeeId, phone,
                password_hash AS password, role, birthday, status, create_time AS createTime

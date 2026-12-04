@@ -33,4 +33,6 @@ public interface UserMapper {
     boolean canCreateUser(@Param("managerId") Long managerId);
 
     boolean canManageUser(@Param("managerId") Long managerId, @Param("targetUserId") Long targetUserId);
+
+    boolean isActiveUser(@Param("userId") Long userId);
 }

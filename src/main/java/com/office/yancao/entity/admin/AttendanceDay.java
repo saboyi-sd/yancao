@@ -64,5 +64,17 @@ public class AttendanceDay {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
+
+    /** 来源请假申请ID */
+    private Long leaveApplyId;
+
+    /** 同步请假前的工作状态 */
+    private String previousWorkStatus;
+
+    /** 同步请假前的出勤天数 */
+    private BigDecimal previousAttendanceDays;
+
+    /** 同步请假前的备注 */
+    private String previousRemark;
 }
 

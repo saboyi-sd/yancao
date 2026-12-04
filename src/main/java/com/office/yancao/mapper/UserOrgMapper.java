@@ -30,6 +30,8 @@ public interface UserOrgMapper {
 
     int deleteByUserId(@Param("userId") Long userId);
 
+    int deactivateByUserId(@Param("userId") Long userId);
+
     Long selectOrgIdByName(@Param("orgType") String orgType, @Param("orgName") String orgName);
 
     Long selectOrgIdByNameAndParent(@Param("orgType") String orgType,

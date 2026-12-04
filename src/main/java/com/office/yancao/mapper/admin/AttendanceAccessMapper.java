@@ -1,6 +1,7 @@
 package com.office.yancao.mapper.admin;
 
 import com.office.yancao.dto.admin.AttendanceMemberDTO;
+import com.office.yancao.dto.admin.AttendanceMemberAssignmentDTO;
 import com.office.yancao.dto.admin.AttendanceTeamDTO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -22,6 +23,8 @@ public interface AttendanceAccessMapper {
     AttendanceTeamDTO selectTeamById(@Param("teamId") Long teamId);
 
     List<AttendanceMemberDTO> selectTeamMembers(@Param("teamId") Long teamId);
+
+    List<AttendanceMemberAssignmentDTO> selectTeamMemberAssignments(@Param("teamId") Long teamId);
 
     AttendanceMemberDTO selectTeamMember(@Param("teamId") Long teamId,
                                          @Param("userId") Long userId);

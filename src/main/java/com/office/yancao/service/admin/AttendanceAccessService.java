@@ -1,6 +1,7 @@
 package com.office.yancao.service.admin;
 
 import com.office.yancao.dto.admin.AttendanceMemberDTO;
+import com.office.yancao.dto.admin.AttendanceMemberAssignmentDTO;
 import com.office.yancao.dto.admin.AttendanceTeamDTO;
 import com.office.yancao.mapper.admin.AttendanceAccessMapper;
 import com.office.yancao.untils.BusinessException;
@@ -78,6 +79,11 @@ public class AttendanceAccessService {
     public List<AttendanceMemberDTO> teamMembers(Long teamId) {
         requireViewTeam(teamId);
         return attendanceAccessMapper.selectTeamMembers(teamId);
+    }
+
+    public List<AttendanceMemberAssignmentDTO> teamMemberAssignments(Long teamId) {
+        requireViewTeam(teamId);
+        return attendanceAccessMapper.selectTeamMemberAssignments(teamId);
     }
 
     public Long resolveTeamIdForUser(Long userId, LocalDate attendanceDate) {

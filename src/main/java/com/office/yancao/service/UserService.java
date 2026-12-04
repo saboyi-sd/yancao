@@ -24,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -289,6 +291,53 @@ public class UserService {
                 dto.getPartyGroupId(), dto.getPartyGroupRole());
         insertWorkshopRelation(dto.getId());
         insertUserPostIfPresent(dto.getId(), dto);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteUsers(List<Long> userIds, Long managerId) {
+        if (managerId == null) {
+            throw new BusinessException(401, "登录状态已失效");
+        }
+        if (userIds == null || userIds.isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的用户");
+        }
+
+        Set<Long> targetIds = new LinkedHashSet<>();
+        for (Long userId : userIds) {
+            if (userId != null) {
+                targetIds.add(userId);
+            }
+        }
+        if (targetIds.isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的用户");
+        }
+        if (targetIds.size() > 100) {
+            throw new IllegalArgumentException("单次最多删除100个用户");
+        }
+        if (targetIds.contains(managerId)) {
+            throw new IllegalArgumentException("不能删除当前登录账号");
+        }
+
+        int deletedCount = 0;
+        for (Long targetId : targetIds) {
+            UserInfo target = userInfoMapper.selectById(targetId);
+            if (target == null) {
+                throw new IllegalArgumentException("用户不存在或已删除");
+            }
+            if (Integer.valueOf(0).equals(target.getStatus())) {
+                continue;
+            }
+            if (!userMapper.canManageUser(managerId, targetId)) {
+                throw new BusinessException(403, "没有权限删除用户：" + target.getUsername());
+            }
+
+            userInfoMapper.deactivateById(targetId);
+            userOrgMapper.deactivateByUserId(targetId);
+            userProfileMapper.deactivateUserPosts(targetId);
+            userScopeRoleMapper.deactivateByUserId(targetId);
+            deletedCount++;
+        }
+        return deletedCount;
     }
 
     private void validateUserCreate(UserCreateDTO dto) {

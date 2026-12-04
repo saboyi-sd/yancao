@@ -196,6 +196,15 @@
         DELETE FROM t_user_post WHERE user_id = #{userId}
     </delete>
 
+    <update id="deactivateUserPosts">
+        UPDATE t_user_post
+        SET is_current = 0,
+            end_date = COALESCE(end_date, CURRENT_DATE),
+            update_time = NOW()
+        WHERE user_id = #{userId}
+          AND is_current = 1
+    </update>
+
     <select id="selectPostIdByNameAndSection" resultType="java.lang.Long">
         SELECT id
         FROM t_post

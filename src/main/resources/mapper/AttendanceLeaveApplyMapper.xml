@@ -7,6 +7,7 @@
         <result column="user_id" property="userId"/>
         <result column="user_name" property="userName"/>
         <result column="group_name" property="groupName"/>
+        <result column="leave_shift_type" property="leaveShiftType"/>
         <result column="leave_type" property="leaveType"/>
         <result column="start_time" property="startTime"/>
         <result column="end_time" property="endTime"/>
@@ -14,15 +15,17 @@
         <result column="remark" property="remark"/>
         <result column="status" property="status"/>
         <result column="create_time" property="createTime"/>
+        <result column="group_approve_status" property="groupApproveStatus"/>
+        <result column="dept_approve_status" property="deptApproveStatus"/>
     </resultMap>
 
     <!-- 插入请假申请 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance_leave_apply (
-            user_id, user_name, group_name, leave_type, start_time, end_time, 
+            user_id, user_name, group_name, leave_shift_type, leave_type, start_time, end_time,
             images, remark, status, create_time
         ) VALUES (
-            #{userId}, #{userName}, #{groupName}, #{leaveType}, #{startTime}, #{endTime}, 
+            #{userId}, #{userName}, #{groupName}, #{leaveShiftType}, #{leaveType}, #{startTime}, #{endTime},
             #{images}, #{remark}, #{status}, #{createTime}
         )
     </insert>
@@ -34,6 +37,7 @@
             user_id = #{userId},
             user_name = #{userName},
             group_name = #{groupName},
+            leave_shift_type = #{leaveShiftType},
             leave_type = #{leaveType},
             start_time = #{startTime},
             end_time = #{endTime},
@@ -56,6 +60,15 @@
         FROM attendance_leave_apply
         WHERE user_id = #{userId}
         ORDER BY create_time DESC
+    </select>
+
+    <select id="countOverlapping" resultType="int">
+        SELECT COUNT(*)
+        FROM attendance_leave_apply
+        WHERE user_id = #{userId}
+          AND status IN ('APPLYING', 'APPROVED')
+          AND start_time &lt; #{endTime}
+          AND end_time &gt; #{startTime}
     </select>
 
     <!-- 根据状态查询请假申请 -->
@@ -101,7 +114,22 @@
 
     <!-- 分页查询请假申请列表（PC端使用） -->
     <select id="selectLeaveList" resultMap="BaseResultMap">
-        SELECT DISTINCT a.*
+        SELECT DISTINCT
+            a.*,
+            (
+                SELECT ap_group.approve_status
+                FROM attendance_leave_approve ap_group
+                WHERE ap_group.apply_id = a.id
+                  AND ap_group.approve_role = 'GROUP'
+                LIMIT 1
+            ) AS group_approve_status,
+            (
+                SELECT ap_dept.approve_status
+                FROM attendance_leave_approve ap_dept
+                WHERE ap_dept.apply_id = a.id
+                  AND ap_dept.approve_role = 'DEPT'
+                LIMIT 1
+            ) AS dept_approve_status
         FROM attendance_leave_apply a
         LEFT JOIN attendance_leave_approve ap ON a.id = ap.apply_id
         <where>

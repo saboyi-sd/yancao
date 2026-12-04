@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -25,6 +26,16 @@ public interface AttendanceEventMapper {
                                                              @Param("endDate") LocalDate endDate);
 
     int insert(AttendanceEvent attendanceEvent);
+
+    int countVacationEvent(@Param("userId") Long userId,
+                           @Param("attendanceDate") LocalDate attendanceDate,
+                           @Param("startTime") LocalDateTime startTime,
+                           @Param("endTime") LocalDateTime endTime);
+
+    int countVacationEventByLeaveId(@Param("leaveApplyId") Long leaveApplyId,
+                                    @Param("attendanceDate") LocalDate attendanceDate);
+
+    int deleteByLeaveApplyId(@Param("leaveApplyId") Long leaveApplyId);
 
     int update(AttendanceEvent attendanceEvent);
 

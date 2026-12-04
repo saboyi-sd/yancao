@@ -22,6 +22,8 @@ public interface UserScopeRoleMapper {
 
     int delete(Long id);
 
+    int deactivateByUserId(@Param("userId") Long userId);
+
     List<UserScopeRole> selectAll();
 
     List<Map<String, Object>> selectSectionOptions();

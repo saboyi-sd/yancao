@@ -23,6 +23,10 @@ CREATE TABLE `attendance_day` (
     `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_by` bigint DEFAULT NULL,
     `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `leave_apply_id` bigint DEFAULT NULL COMMENT '来源请假申请ID',
+    `previous_work_status` varchar(20) DEFAULT NULL COMMENT '同步请假前的工作状态',
+    `previous_attendance_days` decimal(4,2) DEFAULT NULL COMMENT '同步请假前的出勤天数',
+    `previous_remark` varchar(255) DEFAULT NULL COMMENT '同步请假前的备注',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_attendance_user_date` (`user_id`, `attendance_date`),
     KEY `idx_attendance_team_date` (`team_id`, `attendance_date`),
@@ -33,6 +37,7 @@ CREATE TABLE `attendance_day` (
 CREATE TABLE `attendance_event` (
     `id` bigint NOT NULL AUTO_INCREMENT,
     `attendance_day_id` bigint DEFAULT NULL COMMENT '可选关联日考勤',
+    `leave_apply_id` bigint DEFAULT NULL COMMENT '来源请假申请ID',
     `user_id` bigint NOT NULL,
     `user_name` varchar(50) NOT NULL,
     `team_id` bigint NOT NULL,

@@ -40,6 +40,15 @@
         DELETE FROM user_scope_role WHERE id = #{id}
     </delete>
 
+    <update id="deactivateByUserId">
+        UPDATE user_scope_role
+        SET is_active = 0,
+            end_date = COALESCE(end_date, CURRENT_DATE),
+            update_time = NOW()
+        WHERE user_id = #{userId}
+          AND is_active = 1
+    </update>
+
     <select id="selectAll" resultType="com.office.yancao.entity.UserScopeRole">
         SELECT id, user_id, role_code, scope_type, scope_id, is_active, start_date, end_date
         FROM user_scope_role

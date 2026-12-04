@@ -75,6 +75,22 @@ public class UserAdminController {
         }
     }
 
+    @DeleteMapping("/batch")
+    public Result<Integer> deleteUsers(@RequestBody List<Long> userIds, HttpServletRequest request) {
+        Long managerId = resolveCurrentUserId(request);
+        if (managerId == null) {
+            return Result.fail(401, "登录状态已失效");
+        }
+        if (!userService.canCreateUser(managerId)) {
+            return Result.fail(403, "没有权限删除员工");
+        }
+        try {
+            return Result.success(userService.deleteUsers(userIds, managerId));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+    }
+
     private Long resolveCurrentUserId(HttpServletRequest request) {
         String token = resolveToken(request);
         if (token == null) {

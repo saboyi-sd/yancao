@@ -1,5 +1,6 @@
 package com.office.yancao.untils;
 
+import com.office.yancao.mapper.UserMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -16,6 +17,7 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final UserMapper userMapper;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
@@ -34,7 +36,12 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         try {
-            CurrentUserContext.setUserId(Long.valueOf(jwtUtil.getUserIdFromToken(token)));
+            Long userId = Long.valueOf(jwtUtil.getUserIdFromToken(token));
+            if (!userMapper.isActiveUser(userId)) {
+                writeUnauthorized(response, "账号已停用，请联系管理员");
+                return false;
+            }
+            CurrentUserContext.setUserId(userId);
             return true;
         } catch (RuntimeException e) {
             writeUnauthorized(response, "登录信息无效");

@@ -90,6 +90,48 @@
         ORDER BY u.employee_id, u.id
     </select>
 
+    <select id="selectTeamMemberAssignments"
+            resultType="com.office.yancao.dto.admin.AttendanceMemberAssignmentDTO">
+        SELECT
+            up.id AS assignmentId,
+            u.id AS userId,
+            u.username AS userName,
+            u.employee_id AS employeeId,
+            up.assignment_type AS assignmentType,
+            CASE
+                WHEN st.type = '叶线' THEN 'LEAF'
+                WHEN st.type = '丝线' THEN 'SILK'
+                WHEN section.org_name = '梗线段' THEN 'STEM'
+                ELSE 'OTHER'
+            END AS sectionType,
+            CASE
+                WHEN st.type = '叶线' THEN '叶线'
+                WHEN st.type = '丝线' THEN '丝线'
+                WHEN section.org_name = '梗线段' THEN '梗线'
+                ELSE '其他'
+            END AS sectionTypeName,
+            section.id AS sectionId,
+            section.org_name AS sectionName,
+            post.id AS postId,
+            post.post_name AS postName,
+            post.line_scope AS lineScope,
+            up.line_code AS lineCode
+        FROM t_user_org uo
+        JOIN t_user u ON u.id = uo.user_id
+        LEFT JOIN t_user_post up
+               ON up.user_id = u.id
+              AND up.is_current = 1
+        LEFT JOIN t_post post ON post.id = up.post_id AND post.status = 1
+        LEFT JOIN t_org section ON section.id = post.section_id AND section.status = 1
+        LEFT JOIN section_type st ON st.section_name = section.org_name
+        WHERE uo.org_id = #{teamId}
+          AND uo.relation_type = 'team'
+          AND uo.is_current = 1
+          AND u.status = 1
+        ORDER BY sectionType, section.org_name, post.line_scope, up.line_code,
+                 post.post_name, u.employee_id
+    </select>
+
     <select id="selectTeamIdForUser" resultType="java.lang.Long">
         SELECT o.id
         FROM t_user_org uo

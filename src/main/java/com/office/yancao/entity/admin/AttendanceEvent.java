@@ -25,6 +25,9 @@ public class AttendanceEvent {
     /** 关联日考勤ID */
     private Long attendanceDayId;
 
+    /** 来源请假申请ID */
+    private Long leaveApplyId;
+
     @ExcelProperty("员工ID")
     private Long userId;
 

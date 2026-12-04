@@ -18,5 +18,9 @@ public interface AttendanceDayMapper {
 
     List<AttendanceDay> selectByQuery(@Param("query") AttendanceDayQueryDTO query);
 
+    List<AttendanceDay> selectByLeaveApplyId(@Param("leaveApplyId") Long leaveApplyId);
+
     int upsert(AttendanceDay attendanceDay);
+
+    int deleteById(@Param("id") Long id);
 }

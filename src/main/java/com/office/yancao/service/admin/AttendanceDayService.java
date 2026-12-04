@@ -4,6 +4,7 @@ import com.office.yancao.dto.admin.AttendanceBatchSaveDTO;
 import com.office.yancao.dto.admin.AttendanceDayQueryDTO;
 import com.office.yancao.dto.admin.AttendanceDaySaveDTO;
 import com.office.yancao.dto.admin.AttendanceMemberDTO;
+import com.office.yancao.dto.admin.AttendanceMemberAssignmentDTO;
 import com.office.yancao.dto.admin.AttendanceTeamDTO;
 import com.office.yancao.entity.admin.AttendanceDay;
 import com.office.yancao.mapper.admin.AttendanceDayMapper;
@@ -29,6 +30,10 @@ public class AttendanceDayService {
 
     public List<AttendanceMemberDTO> members(Long teamId) {
         return attendanceAccessService.teamMembers(teamId);
+    }
+
+    public List<AttendanceMemberAssignmentDTO> memberAssignments(Long teamId) {
+        return attendanceAccessService.teamMemberAssignments(teamId);
     }
 
     public List<AttendanceDay> query(AttendanceDayQueryDTO query) {

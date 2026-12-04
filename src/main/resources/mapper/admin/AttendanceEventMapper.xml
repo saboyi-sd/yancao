@@ -8,6 +8,7 @@
     <resultMap id="BaseResultMap" type="com.office.yancao.entity.admin.AttendanceEvent">
         <id column="id" property="id"/>
         <result column="attendance_day_id" property="attendanceDayId"/>
+        <result column="leave_apply_id" property="leaveApplyId"/>
         <result column="user_id" property="userId"/>
         <result column="user_name" property="userName"/>
         <result column="team_id" property="teamId"/>
@@ -34,7 +35,7 @@
     </resultMap>
 
     <sql id="BaseColumns">
-        id, attendance_day_id, user_id, user_name, team_id, group_name,
+        id, attendance_day_id, leave_apply_id, user_id, user_name, team_id, group_name,
         attendance_date, event_type, shift_type, start_time, end_time,
         duration_hours, create_by, create_time, updated_by, update_time,
         void_flag, remark
@@ -94,19 +95,46 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance_event (
-            attendance_day_id, user_id, user_name, team_id, group_name,
+            attendance_day_id, leave_apply_id, user_id, user_name, team_id, group_name,
             attendance_date, shift_type, event_type, start_time, end_time,
             duration_hours, remark, create_by
         ) VALUES (
-            #{attendanceDayId}, #{userId}, #{userName}, #{teamId}, #{groupName},
+            #{attendanceDayId}, #{leaveApplyId}, #{userId}, #{userName}, #{teamId}, #{groupName},
             #{attendanceDate}, #{shiftType}, #{eventType}, #{startTime}, #{endTime},
             #{durationHours}, #{remark}, #{createBy}
         )
     </insert>
 
+    <select id="countVacationEvent" resultType="int">
+        SELECT COUNT(*)
+        FROM attendance_event
+        WHERE user_id = #{userId}
+          AND attendance_date = #{attendanceDate}
+          AND event_type = 'VACATION'
+          AND start_time = #{startTime}
+          AND end_time = #{endTime}
+          AND void_flag = 0
+    </select>
+
+    <select id="countVacationEventByLeaveId" resultType="int">
+        SELECT COUNT(*)
+        FROM attendance_event
+        WHERE leave_apply_id = #{leaveApplyId}
+          AND attendance_date = #{attendanceDate}
+          AND event_type = 'VACATION'
+          AND void_flag = 0
+    </select>
+
+    <delete id="deleteByLeaveApplyId">
+        DELETE FROM attendance_event
+        WHERE leave_apply_id = #{leaveApplyId}
+          AND event_type = 'VACATION'
+    </delete>
+
     <update id="update">
         UPDATE attendance_event
         SET attendance_day_id = #{attendanceDayId},
+            leave_apply_id = #{leaveApplyId},
             user_id = #{userId},
             user_name = #{userName},
             team_id = #{teamId},

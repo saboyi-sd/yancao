@@ -289,4 +289,13 @@
         )
     </select>
 
+    <select id="isActiveUser" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM t_user
+            WHERE id = #{userId}
+              AND status = 1
+        )
+    </select>
+
 </mapper>

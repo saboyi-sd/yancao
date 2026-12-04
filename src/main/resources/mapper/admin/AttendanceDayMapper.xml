@@ -20,18 +20,30 @@
         <result property="createTime" column="create_time"/>
         <result property="updatedBy" column="updated_by"/>
         <result property="updateTime" column="update_time"/>
+        <result property="leaveApplyId" column="leave_apply_id"/>
+        <result property="previousWorkStatus" column="previous_work_status"/>
+        <result property="previousAttendanceDays" column="previous_attendance_days"/>
+        <result property="previousRemark" column="previous_remark"/>
     </resultMap>
 
     <sql id="AttendanceDayColumns">
         id, user_id, user_name, team_id, group_name, attendance_date,
         shift_type, work_status, attendance_days, remark,
-        create_by, create_time, updated_by, update_time
+        create_by, create_time, updated_by, update_time,
+        leave_apply_id, previous_work_status, previous_attendance_days, previous_remark
     </sql>
 
     <select id="selectById" resultMap="AttendanceDayMap">
         SELECT <include refid="AttendanceDayColumns"/>
         FROM attendance_day
         WHERE id = #{id}
+    </select>
+
+    <select id="selectByLeaveApplyId" resultMap="AttendanceDayMap">
+        SELECT <include refid="AttendanceDayColumns"/>
+        FROM attendance_day
+        WHERE leave_apply_id = #{leaveApplyId}
+        ORDER BY attendance_date, user_id
     </select>
 
     <select id="selectByUserAndDate" resultMap="AttendanceDayMap">
@@ -71,10 +83,12 @@
     <insert id="upsert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance_day (
             user_id, user_name, team_id, group_name, attendance_date,
-            shift_type, work_status, attendance_days, remark, create_by
+            shift_type, work_status, attendance_days, remark, create_by,
+            leave_apply_id, previous_work_status, previous_attendance_days, previous_remark
         ) VALUES (
             #{userId}, #{userName}, #{teamId}, #{groupName}, #{attendanceDate},
-            #{shiftType}, #{workStatus}, #{attendanceDays}, #{remark}, #{createBy}
+            #{shiftType}, #{workStatus}, #{attendanceDays}, #{remark}, #{createBy},
+            #{leaveApplyId}, #{previousWorkStatus}, #{previousAttendanceDays}, #{previousRemark}
         )
         ON DUPLICATE KEY UPDATE
             user_name = VALUES(user_name),
@@ -85,8 +99,17 @@
             attendance_days = VALUES(attendance_days),
             remark = VALUES(remark),
             updated_by = #{updatedBy},
+            leave_apply_id = VALUES(leave_apply_id),
+            previous_work_status = VALUES(previous_work_status),
+            previous_attendance_days = VALUES(previous_attendance_days),
+            previous_remark = VALUES(previous_remark),
             update_time = CURRENT_TIMESTAMP,
             id = LAST_INSERT_ID(id)
     </insert>
+
+    <delete id="deleteById">
+        DELETE FROM attendance_day
+        WHERE id = #{id}
+    </delete>
 
 </mapper>

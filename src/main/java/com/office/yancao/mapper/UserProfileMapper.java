@@ -33,6 +33,8 @@ public interface UserProfileMapper {
 
     int deleteUserPosts(@Param("userId") Long userId);
 
+    int deactivateUserPosts(@Param("userId") Long userId);
+
     Long selectPostIdByNameAndSection(@Param("postName") String postName,
                                       @Param("sectionId") Long sectionId);
 
