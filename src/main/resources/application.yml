@@ -5,20 +5,18 @@ server:
 mqtt:
   broker-url: tcp://localhost:1883
   client-id: workshop_server_${random.uuid}
-  username: ${MQTT_USERNAME:}
-  password: ${MQTT_PASSWORD:}
+  username: admin  # 如果EMQX配置了用户名密码
+  password: yyg198295
   connection-timeout: 30
   keep-alive-interval: 60
   clean-session: true
   automatic-reconnect: true
 
 spring:
-  config:
-    import: optional:file:./application-local.yml
   datasource:
     url: jdbc:mysql://localhost:3306/yancao?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    username: root
+    password: zjz1012.
     driver-class-name: com.mysql.cj.jdbc.Driver
   # MyBatis 配置
   jpa:
@@ -50,7 +48,7 @@ mybatis:
 
 # JWT 配置（关键！新增这部分）
 jwt:
-  secret: ${JWT_SECRET:}
+  secret: cHV5eG9uZy5jbiBpcyB0aGUgYmVzdCBTcHJpbmcgQm9vdCBKV1Qga2V5IGZvciBwcm9kdWN0aW9uICEhISEK
   expiration: 604800
 
 file:

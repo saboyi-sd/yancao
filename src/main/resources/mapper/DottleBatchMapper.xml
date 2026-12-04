@@ -57,10 +57,13 @@
 
     <insert id="insert" parameterType="com.office.yancao.entity.DottleBatch" useGeneratedKeys="true" keyProperty = "id">
         INSERT INTO dottle_batch (
-            batch_id,brand_id,receive_date,expire_date,total_bags,total_weight,remaining_bags,
+            batch_id,brand_id,receive_date,expire_date,total_bags,total_weight,
+            net_weight_kg,last_remain_kg,last_remain_type,last_remain_note,
+            remaining_bags,
             remaining_weight,status,days_remaining,shift_type,operator,create_time,update_time
         ) VALUES (
             #{batchId},#{brandId},#{receiveDate},#{expireDate},#{totalBags},#{totalWeight},
+            #{netWeightKg},#{lastRemainKg},#{lastRemainType},#{lastRemainNote},
                   #{remainingBags},#{remainingWeight},#{status},#{daysRemaining},
                #{shiftType},#{operator},#{createTime},#{updateTime} )
     </insert>
@@ -95,6 +98,10 @@
             expire_date = #{expireDate},
             total_bags = #{totalBags},
             total_weight = #{totalWeight},
+            net_weight_kg = #{netWeightKg},
+            last_remain_kg = #{lastRemainKg},
+            last_remain_type = #{lastRemainType},
+            last_remain_note = #{lastRemainNote},
             remaining_bags = #{remainingBags},
             remaining_weight = #{remainingWeight},
             status = #{status},

@@ -4,6 +4,7 @@ package com.office.yancao.controller;
 import com.github.pagehelper.PageInfo;
 import com.office.yancao.dto.FaultReportDTO;
 import com.office.yancao.dto.ReceiveDottleDTO;
+import com.office.yancao.entity.DottleBag;
 import com.office.yancao.entity.DottleBatch;
 import com.office.yancao.entity.DottleOperation;
 import com.office.yancao.service.DottleBatchService;
@@ -107,6 +108,14 @@ public class DottleController {
     public Result<List<DottleBatch>> queryExpireBatch() {
         List<DottleBatch> dottleBatch = dottleBatchService.queryExpireBatch();
         return Result.success(dottleBatch); // ✅ 返回成功 + 数据
+    }
+
+    /**
+     * 查询某批次的取袋记录（残烟丝标识单）
+     */
+    @GetMapping("/{id}/bags")
+    public Result<List<DottleBag>> listBags(@PathVariable Long id) {
+        return Result.success(dottleBatchService.listBags(id));
     }
 
 }
