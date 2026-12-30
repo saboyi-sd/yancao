@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.ExamPaperMapper">
+
+    <resultMap id="ExamPaperResultMap" type="com.office.yancao.entity.ExamPaper">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="level" column="level"/>
+        <result property="paperType" column="paper_type"/>
+        <result property="imageUrl" column="image_url"/>
+        <result property="answerKey" column="answer_key"/>
+        <result property="questionCount" column="question_count"/>
+        <result property="passScore" column="pass_score"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, title, level, paper_type, image_url, answer_key,
+        question_count, pass_score, status, create_time, update_time
+    </sql>
+
+    <select id="selectList" resultMap="ExamPaperResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM exam_paper
+        WHERE 1 = 1
+        <if test="level != null">
+            AND level = #{level}
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY level ASC, id DESC
+    </select>
+
+    <select id="selectById" resultMap="ExamPaperResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM exam_paper
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByLevel" resultMap="ExamPaperResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM exam_paper
+        WHERE level = #{level} AND status = 1
+        ORDER BY paper_type DESC, id DESC
+    </select>
+
+    <select id="selectByLevelAndType" resultMap="ExamPaperResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM exam_paper
+        WHERE level = #{level} AND paper_type = #{paperType} AND status = 1
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByLevelAndTypeIgnoreStatus" resultMap="ExamPaperResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM exam_paper
+        WHERE level = #{level} AND paper_type = #{paperType}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.office.yancao.entity.ExamPaper" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO exam_paper (
+            title, level, paper_type, image_url, answer_key,
+            question_count, pass_score, status, create_time, update_time
+        ) VALUES (
+            #{title}, #{level}, #{paperType}, #{imageUrl}, #{answerKey},
+            #{questionCount}, #{passScore}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update" parameterType="com.office.yancao.entity.ExamPaper">
+        UPDATE exam_paper
+        SET title = #{title},
+            level = #{level},
+            paper_type = #{paperType},
+            image_url = #{imageUrl},
+            answer_key = #{answerKey},
+            question_count = #{questionCount},
+            pass_score = #{passScore},
+            status = #{status},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM exam_paper WHERE id = #{id}
+    </delete>
+
+</mapper>

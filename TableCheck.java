@@ -2,7 +2,7 @@ import java.sql.*;
 
 public class TableCheck {
     public static void main(String[] args) {
-        String url = "jdbc:mysql://localhost:3306/yancao?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai";
+        String url = "jdbc:mysql://localhost:3306/yancao?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true";
         String username = "root";
         String password = "zjz1012.";
 

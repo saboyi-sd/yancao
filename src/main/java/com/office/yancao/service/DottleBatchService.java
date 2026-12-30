@@ -3,6 +3,7 @@ package com.office.yancao.service;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.office.yancao.dto.BlendDottleDTO;
 import com.office.yancao.dto.ReceiveBagDTO;
 import com.office.yancao.dto.ReceiveDottleDTO;
 import com.office.yancao.entity.DottleBag;
@@ -11,6 +12,8 @@ import com.office.yancao.entity.DottleOperation;
 import com.office.yancao.mapper.DottleBagMapper;
 import com.office.yancao.mapper.DottleBatchMapper;
 import com.office.yancao.mapper.DottleOperationMapper;
+import com.office.yancao.mapper.WorkOrderMapper;
+import com.office.yancao.entity.WorkOrderTask;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +37,8 @@ public class DottleBatchService {
     private final DottleBatchMapper batchMapper;
     private final DottleOperationMapper operationMapper;
     private final DottleBagMapper bagMapper;
+    private final DottleWordService dottleWordService;
+    private final WorkOrderMapper workOrderMapper;
 
     @Transactional(rollbackFor = Exception.class)
     public Long receiveTobacco(ReceiveDottleDTO receiveDTO) {
@@ -66,7 +71,7 @@ public class DottleBatchService {
         batch.setTotalBags(bagsCount[0]);
         batch.setTotalWeight(gross);
         batch.setRemainingBags(bagsCount[0]);
-        batch.setRemainingWeight(gross);
+        batch.setRemainingWeight(netWeight);
         batch.setStatus(calculateStatus(daysRemaining));
         batch.setDaysRemaining(daysRemaining);
         batch.setShiftType(receiveDTO.getShiftType().trim());
@@ -139,7 +144,7 @@ public class DottleBatchService {
         batch.setTotalBags(bagsCount[0]);
         batch.setTotalWeight(gross);
         batch.setRemainingBags(bagsCount[0]);
-        batch.setRemainingWeight(gross);
+        batch.setRemainingWeight(netWeight);
         batch.setStatus(calculateStatus(daysRemaining));
         batch.setDaysRemaining(daysRemaining);
         batch.setShiftType(receiveDTO.getShiftType().trim());
@@ -183,9 +188,130 @@ public class DottleBatchService {
         batchMapper.deleteById(id);
     }
 
+    /**
+     * 残烟丝掺兑扣减：扣减批次剩余袋数/重量，并写入操作记录。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void blendTobacco(BlendDottleDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("请求参数不能为空");
+        }
+        if (dto.getBatchDbId() == null) {
+            throw new IllegalArgumentException("批次主键不能为空");
+        }
+        if (dto.getUsedBags() == null || dto.getUsedBags() <= 0) {
+            throw new IllegalArgumentException("掺兑袋数必须大于0");
+        }
+        if (dto.getUsedWeight() == null
+                || dto.getUsedWeight().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("掺兑重量必须大于0");
+        }
+
+        // 按主键行锁锁定批次（精确锁定，避免多个 batch_id 相同的批次混淆）
+        DottleBatch batch = batchMapper.selectByIdForUpdate(dto.getBatchDbId());
+        if (batch == null) {
+            throw new IllegalArgumentException("批次不存在或已用完：" + dto.getBatchDbId());
+        }
+
+        // 校验剩余库存
+        int remainingBags = batch.getRemainingBags() == null ? 0 : batch.getRemainingBags();
+        BigDecimal remainingWeight = batch.getRemainingWeight() == null
+                ? BigDecimal.ZERO : batch.getRemainingWeight();
+        if (dto.getUsedBags() > remainingBags) {
+            throw new IllegalArgumentException(
+                    "掺兑袋数(" + dto.getUsedBags() + ")超过剩余袋数(" + remainingBags + ")");
+        }
+        if (dto.getUsedWeight().compareTo(remainingWeight) > 0) {
+            throw new IllegalArgumentException(
+                    "掺兑重量(" + dto.getUsedWeight() + "kg)超过剩余重量(" + remainingWeight + "kg)");
+        }
+
+        // 扣减库存
+        int newRemainingBags = remainingBags - dto.getUsedBags();
+        BigDecimal newRemainingWeight = remainingWeight.subtract(dto.getUsedWeight());
+        batchMapper.updateBatchRemaining(batch.getId(), newRemainingBags, newRemainingWeight);
+
+        // 写入操作记录（operationType=2 掺兑）
+        DottleOperation operation = new DottleOperation();
+        operation.setBatchId(batch.getId());
+        operation.setOperationType(2);
+        operation.setBagsUsed(dto.getUsedBags());
+        operation.setWeightUsed(dto.getUsedWeight());
+        operation.setShiftType(dto.getShiftType() == null ? "" : dto.getShiftType().trim());
+        operation.setOperator(dto.getOperator());
+        operation.setOperationTime(LocalDateTime.now());
+        operation.setRemark(dto.getNotes());
+        operation.setCreateTime(LocalDateTime.now());
+        operationMapper.insert(operation);
+
+        // 联动更新工单岗位验证状态
+        updateWorkOrderTask(dto);
+    }
+
+    /**
+     * 掺兑成功后联动更新 work_order_task：
+     * 累加 dataCount，达到 requiredCount 后将 status 从 PENDING 改为 OPERATOR_SUBMITTED。
+     */
+    private void updateWorkOrderTask(BlendDottleDTO dto) {
+        if (dto.getTaskId() == null) {
+            return; // 没有 taskId 说明不是从岗位验证入口进入的，跳过
+        }
+        WorkOrderTask task = workOrderMapper.selectTaskById(dto.getTaskId());
+        if (task == null) {
+            return;
+        }
+        int currentDataCount = task.getDataCount() == null ? 0 : task.getDataCount();
+        int newDataCount = currentDataCount + 1; // 每次掺兑算一次上传
+        int requiredCount = task.getRequiredCount() == null ? 1 : task.getRequiredCount();
+
+        // 如果还在待提交状态，且 dataCount 达到 requiredCount，则推进到下一个审批步骤
+        if ("PENDING".equals(task.getStatus()) && newDataCount >= requiredCount) {
+            // 操作员已提交，状态变为 OPERATOR_SUBMITTED
+            workOrderMapper.updateTaskOperator(
+                task.getId(),
+                null, // operatorId 留空（前端没传用户ID）
+                task.getAssignedTeamCode(),
+                task.getAssignedShiftDate(),
+                task.getAssignedShiftType(),
+                newDataCount,
+                task.getVersion()
+            );
+        } else {
+            // 仅累加 dataCount，状态不变
+            workOrderMapper.updateTaskOperator(
+                task.getId(),
+                null,
+                task.getAssignedTeamCode(),
+                task.getAssignedShiftDate(),
+                task.getAssignedShiftType(),
+                newDataCount,
+                task.getVersion()
+            );
+        }
+    }
+
     /** 查询某批次的取袋记录（残烟丝标识单） */
     public List<DottleBag> listBags(Long batchId) {
         return bagMapper.selectByBatchId(batchId);
+    }
+
+    /** 按主键查批次详情（含牌号联表） */
+    public DottleBatch getBatchDetail(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("批次ID不能为空");
+        }
+        DottleBatch batch = batchMapper.selectDetailById(id);
+        if (batch == null) {
+            throw new IllegalArgumentException("残烟丝批次不存在");
+        }
+        return batch;
+    }
+
+    /** 生成残烟丝标识单 Word */
+    public byte[] exportBagsWord(Long id) {
+        DottleBatch batch = getBatchDetail(id);
+        List<DottleBag> bags = bagMapper.selectByBatchId(id);
+        return dottleWordService.generate(batch, bags);
     }
 
     /**

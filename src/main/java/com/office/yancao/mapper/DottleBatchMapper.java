@@ -14,6 +14,9 @@ public interface DottleBatchMapper {
 
     List<DottleBatch> selectBatchList(@Param("brandId") String brandId);
 
+    /** 按批次号（业务字段 batch_id）查找批次（行锁） */
+    DottleBatch selectByBatchIdForUpdate(@Param("batchId") String batchId);
+
 //    DottleBatch selectByBatchId(@Param("batchId") String batchId);
 //
 //    List<DottleBatch> selectByBrandId(@Param("brandId") Long brandId);
@@ -27,6 +30,8 @@ public interface DottleBatchMapper {
     int insert(DottleBatch batch);
 
     DottleBatch selectByIdForUpdate(@Param("id") Long id);
+
+    DottleBatch selectDetailById(@Param("id") Long id);
 
     int update(DottleBatch batch);
 

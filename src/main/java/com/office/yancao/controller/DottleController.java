@@ -2,6 +2,7 @@ package com.office.yancao.controller;
 
 
 import com.github.pagehelper.PageInfo;
+import com.office.yancao.dto.BlendDottleDTO;
 import com.office.yancao.dto.FaultReportDTO;
 import com.office.yancao.dto.ReceiveDottleDTO;
 import com.office.yancao.entity.DottleBag;
@@ -10,8 +11,13 @@ import com.office.yancao.entity.DottleOperation;
 import com.office.yancao.service.DottleBatchService;
 import com.office.yancao.untils.Result;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 
@@ -29,6 +35,19 @@ public class DottleController {
     public Result<Long> saveBatch(@RequestBody ReceiveDottleDTO receiveDottleDTO) {
         try {
             return Result.success(dottleBatchService.receiveTobacco(receiveDottleDTO));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+    }
+
+    /**
+     * 残烟丝掺兑扣减（残烟丝岗位调用）
+     */
+    @PostMapping("/update-inventory")
+    public Result<Void> blendInventory(@RequestBody BlendDottleDTO dto) {
+        try {
+            dottleBatchService.blendTobacco(dto);
+            return Result.success();
         } catch (IllegalArgumentException e) {
             return Result.fail(400, e.getMessage());
         }
@@ -116,6 +135,32 @@ public class DottleController {
     @GetMapping("/{id}/bags")
     public Result<List<DottleBag>> listBags(@PathVariable Long id) {
         return Result.success(dottleBatchService.listBags(id));
+    }
+
+    /**
+     * 前端约定路径：查询某批次袋明细（按批次主键ID）
+     */
+    @GetMapping("/bags/{batchId}")
+    public Result<List<DottleBag>> listBagsByBatchId(@PathVariable Long batchId) {
+        return Result.success(dottleBatchService.listBags(batchId));
+    }
+
+    /**
+     * 导出残烟丝标识单 Word（按批次主键ID返回 blob）
+     */
+    @GetMapping("/export/{batchId}")
+    public ResponseEntity<byte[]> exportBagsWord(@PathVariable Long batchId) {
+        DottleBatch batch = dottleBatchService.getBatchDetail(batchId);
+        byte[] data = dottleBatchService.exportBagsWord(batchId);
+        String brandName = batch.getBrandName() == null ? "" : batch.getBrandName();
+        String fileName = "残烟丝标识单_" + batch.getBatchId() + "_" + brandName + ".docx";
+        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename*=UTF-8''" + encoded)
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .body(data);
     }
 
 }

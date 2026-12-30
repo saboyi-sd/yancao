@@ -26,13 +26,37 @@
             <if test="brandId != null and brandId != ''">
                 AND tb.brand_id = #{brandId}
             </if>
-            AND tb.days_remaining >= 0
             AND tb.remaining_bags > 0
 <!--            <if test="query.status != null">-->
 <!--                AND tb.status = #{query.status}-->
 <!--            </if>-->
         </where>
         ORDER BY tb.days_remaining
+    </select>
+
+    <select id="selectByBatchIdForUpdate" resultType="com.office.yancao.entity.DottleBatch">
+        SELECT
+            id,
+            batch_id,
+            brand_id,
+            receive_date,
+            expire_date,
+            total_bags,
+            total_weight,
+            remaining_bags,
+            remaining_weight,
+            status,
+            days_remaining,
+            shift_type,
+            operator,
+            create_time,
+            update_time
+        FROM dottle_batch
+        WHERE batch_id = #{batchId}
+          AND remaining_bags > 0
+        ORDER BY id DESC
+        LIMIT 1
+        FOR UPDATE
     </select>
 
     <select id="queryExpireBatch" resultType="com.office.yancao.entity.DottleBatch">
@@ -90,6 +114,33 @@
         FOR UPDATE
     </select>
 
+    <select id="selectDetailById" resultType="com.office.yancao.entity.DottleBatch">
+        SELECT
+            tb.id,
+            tb.batch_id,
+            tb.brand_id,
+            tb.receive_date,
+            tb.expire_date,
+            tb.total_bags,
+            tb.total_weight,
+            tb.remaining_bags,
+            tb.remaining_weight,
+            tb.status,
+            tb.days_remaining,
+            tb.shift_type,
+            tb.operator,
+            tb.net_weight_kg,
+            tb.last_remain_kg,
+            tb.last_remain_type,
+            tb.last_remain_note,
+            tb.create_time,
+            tb.update_time,
+            tbr.grade_name AS brandName
+        FROM dottle_batch tb
+        LEFT JOIN tobacco_grade_table tbr ON tb.brand_id = tbr.batch_number
+        WHERE tb.id = #{id}
+    </select>
+
     <update id="update" parameterType="com.office.yancao.entity.DottleBatch">
         UPDATE dottle_batch
         SET batch_id = #{batchId},
@@ -127,6 +178,7 @@
         tb.expire_date,
         tb.total_bags,
         tb.total_weight,
+        tb.net_weight_kg,
         tb.remaining_bags,
         tb.remaining_weight,
         tb.status,
