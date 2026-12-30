@@ -50,3 +50,4 @@ Thumbs.db
 
 # Local secrets
 /application-local.yml
+TableCheck.java
