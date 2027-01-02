@@ -241,6 +241,20 @@ public class DottleBatchService {
         operation.setOperator(dto.getOperator());
         operation.setOperationTime(LocalDateTime.now());
         operation.setRemark(dto.getNotes());
+        // 记录本次实际勾选的袋子，供概况页精确回查剥制日期
+        if (dto.getBagIds() != null && !dto.getBagIds().isEmpty()) {
+            StringBuilder bagIds = new StringBuilder();
+            for (Long bagId : dto.getBagIds()) {
+                if (bagId == null) {
+                    continue;
+                }
+                if (bagIds.length() > 0) {
+                    bagIds.append(',');
+                }
+                bagIds.append(bagId);
+            }
+            operation.setBagIds(bagIds.toString());
+        }
         operation.setCreateTime(LocalDateTime.now());
         operationMapper.insert(operation);
 

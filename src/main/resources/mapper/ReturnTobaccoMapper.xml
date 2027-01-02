@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.ReturnTobaccoMapper">
+
+    <sql id="baseColumns">
+        id, kind, batch_id, brand_id, brand_name, box_type, total_count, total_weight,
+        return_date, expire_date, shift_type, target_brand_id, target_brand_name, target_batch_id,
+        remark, operator, is_deleted, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.office.yancao.entity.ReturnTobacco"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO return_tobacco (
+            kind, batch_id, brand_id, brand_name, box_type, total_count, total_weight,
+            return_date, expire_date, shift_type, target_brand_id, target_brand_name, target_batch_id,
+            remark, operator, is_deleted, create_time, update_time
+        ) VALUES (
+            #{kind}, #{batchId}, #{brandId}, #{brandName}, #{boxType}, #{totalCount}, #{totalWeight},
+            #{returnDate}, #{expireDate}, #{shiftType}, #{targetBrandId}, #{targetBrandName}, #{targetBatchId},
+            #{remark}, #{operator}, 0, NOW(), NOW()
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.office.yancao.entity.ReturnTobacco">
+        SELECT <include refid="baseColumns"/>
+        FROM return_tobacco
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectList" resultType="com.office.yancao.entity.ReturnTobacco">
+        SELECT <include refid="baseColumns"/>,
+               CASE WHEN r.kind = 'receive' THEN (
+                   SELECT COUNT(*)
+                   FROM return_tobacco_box rb
+                   WHERE rb.record_id = r.id
+                     AND rb.is_deleted = 0
+                     AND NOT EXISTS (
+                         SELECT 1
+                         FROM return_tobacco_box x
+                         JOIN return_tobacco rx ON rx.id = x.record_id
+                         WHERE rx.is_deleted = 0
+                           AND x.is_deleted = 0
+                           AND rx.kind IN ('blend', 'ship')
+                           AND rx.box_type = r.box_type
+                           AND x.batch_id = rb.batch_id
+                           AND x.box_no = rb.box_no
+                     )
+               ) END AS remainingCount,
+               CASE WHEN r.kind = 'receive' THEN (
+                   SELECT COALESCE(SUM(rb.weight), 0)
+                   FROM return_tobacco_box rb
+                   WHERE rb.record_id = r.id
+                     AND rb.is_deleted = 0
+                     AND NOT EXISTS (
+                         SELECT 1
+                         FROM return_tobacco_box x
+                         JOIN return_tobacco rx ON rx.id = x.record_id
+                         WHERE rx.is_deleted = 0
+                           AND x.is_deleted = 0
+                           AND rx.kind IN ('blend', 'ship')
+                           AND rx.box_type = r.box_type
+                           AND x.batch_id = rb.batch_id
+                           AND x.box_no = rb.box_no
+                     )
+               ) END AS remainingWeight
+        FROM return_tobacco r
+        <where>
+            r.is_deleted = 0
+            <if test="kind != null and kind != ''">
+                AND r.kind = #{kind}
+            </if>
+            <if test="brandId != null and brandId != ''">
+                AND (r.brand_id = #{brandId} OR r.target_brand_id = #{brandId})
+            </if>
+        </where>
+        ORDER BY r.id DESC
+    </select>
+
+    <select id="selectPage" parameterType="map" resultType="com.office.yancao.entity.ReturnTobacco">
+        SELECT <include refid="baseColumns"/>
+        FROM return_tobacco
+        <where>
+            is_deleted = 0
+            <if test="kind != null and kind != ''">
+                AND kind = #{kind}
+            </if>
+            <if test="brandId != null and brandId != ''">
+                AND (brand_id = #{brandId} OR target_brand_id = #{brandId})
+            </if>
+            <if test="boxType != null and boxType != ''">
+                AND box_type = #{boxType}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    batch_id LIKE CONCAT('%', #{keyword}, '%')
+                    OR brand_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR target_brand_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR target_batch_id LIKE CONCAT('%', #{keyword}, '%')
+                    OR operator LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <update id="logicDelete">
+        UPDATE return_tobacco SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 接收库存批次：列出该牌号下所有接收批次，并统计剩余箱数/重量（剩余为0的批次也要列出） -->
+    <select id="selectStockBatches" resultType="com.office.yancao.dto.ReturnTobaccoStockBatchDTO">
+        SELECT r.batch_id AS batchId,
+               SUM(CASE WHEN rb.id IS NOT NULL AND bx.box_no IS NULL THEN 1 ELSE 0 END) AS count,
+               COALESCE(SUM(CASE WHEN rb.id IS NOT NULL AND bx.box_no IS NULL THEN rb.weight ELSE 0 END), 0) AS weight,
+               COUNT(rb.id) AS totalCount
+        FROM return_tobacco r
+        LEFT JOIN return_tobacco_box rb
+               ON rb.record_id = r.id AND rb.is_deleted = 0
+        LEFT JOIN (
+            SELECT x.batch_id AS batch_id, x.box_no AS box_no, rx.box_type AS box_type
+            FROM return_tobacco_box x
+            JOIN return_tobacco rx ON rx.id = x.record_id
+            WHERE rx.is_deleted = 0 AND x.is_deleted = 0 AND rx.kind IN ('blend', 'ship')
+            GROUP BY x.batch_id, x.box_no, rx.box_type
+        ) bx ON bx.batch_id = rb.batch_id AND bx.box_no = rb.box_no AND bx.box_type = r.box_type
+        WHERE r.is_deleted = 0
+          AND r.kind = 'receive'
+          AND r.brand_id = #{brandId}
+          AND r.box_type = #{boxType}
+        GROUP BY r.batch_id
+        ORDER BY MIN(r.id)
+    </select>
+
+    <!-- 接收库存中尚未掺兑的箱子 -->
+    <select id="selectRemainingBoxes" resultType="com.office.yancao.entity.ReturnTobaccoBox">
+        SELECT rb.id, rb.record_id, rb.batch_id, rb.box_no, rb.weight, rb.create_time
+        FROM return_tobacco_box rb
+        JOIN return_tobacco r ON r.id = rb.record_id
+        WHERE r.is_deleted = 0
+          AND rb.is_deleted = 0
+          AND r.kind = 'receive'
+          AND r.brand_id = #{brandId}
+          AND r.box_type = #{boxType}
+        <if test="batchIds != null and batchIds.size() > 0">
+            AND rb.batch_id IN
+            <foreach collection="batchIds" item="batchId" open="(" separator="," close=")">
+                #{batchId}
+            </foreach>
+        </if>
+          AND NOT EXISTS (
+              SELECT 1
+              FROM return_tobacco_box x
+              JOIN return_tobacco rx ON rx.id = x.record_id
+              WHERE rx.is_deleted = 0
+                AND x.is_deleted = 0
+                AND rx.kind IN ('blend', 'ship')
+                AND rx.box_type = r.box_type
+                AND x.batch_id = rb.batch_id
+                AND x.box_no = rb.box_no
+          )
+        ORDER BY rb.batch_id, rb.id
+    </select>
+
+    <!-- 没有箱明细的接收记录（历史数据补齐用） -->
+    <select id="selectReceiveWithoutBoxes" resultType="com.office.yancao.entity.ReturnTobacco">
+        SELECT <include refid="baseColumns"/>
+        FROM return_tobacco r
+        WHERE r.is_deleted = 0
+          AND r.kind = 'receive'
+          AND r.brand_id = #{brandId}
+          AND r.box_type = #{boxType}
+          AND NOT EXISTS (
+              SELECT 1 FROM return_tobacco_box b
+              WHERE b.record_id = r.id AND b.is_deleted = 0
+          )
+        ORDER BY r.id
+    </select>
+
+</mapper>

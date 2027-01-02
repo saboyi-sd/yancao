@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.office.yancao.mapper.ReturnTobaccoBoxMapper">
+
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO return_tobacco_box (record_id, batch_id, box_no, weight, is_deleted, create_time)
+        VALUES
+        <foreach collection="list" item="b" separator=",">
+            (#{b.recordId}, #{b.batchId}, #{b.boxNo}, #{b.weight}, 0, NOW())
+        </foreach>
+    </insert>
+
+    <select id="selectByRecordIds" resultType="com.office.yancao.entity.ReturnTobaccoBox">
+        SELECT id, record_id, batch_id, box_no, weight, is_deleted, create_time
+        FROM return_tobacco_box
+        WHERE is_deleted = 0
+        <if test="recordIds != null and recordIds.size() > 0">
+            AND record_id IN
+            <foreach collection="recordIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        ORDER BY id
+    </select>
+
+    <update id="deleteByRecordId">
+        UPDATE return_tobacco_box SET is_deleted = 1 WHERE record_id = #{recordId}
+    </update>
+
+</mapper>

@@ -3,6 +3,7 @@ package com.office.yancao.dto;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 残烟丝掺兑扣减请求 DTO
@@ -37,4 +38,7 @@ public class BlendDottleDTO {
 
     /** 工单 ID（work_order.id），用于回查任务 */
     private Long workOrderId;
+
+    /** 本次掺兑实际勾选的烟丝袋 id（dottle_bag.id），用于回查剥制日期 */
+    private List<Long> bagIds;
 }

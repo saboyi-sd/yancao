@@ -31,4 +31,10 @@ public class DottleOperation {
     private String remark;
 
     private LocalDateTime createTime;
+
+    // 联表查询使用：掺兑批次所含烟丝袋的剥制日期（可能跨多天，逗号分隔）
+    private String peelDates;
+
+    // 本次掺兑实际勾选的烟丝袋 id，逗号分隔
+    private String bagIds;
 }

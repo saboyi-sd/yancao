@@ -41,10 +41,10 @@
     <insert id="insert" parameterType="com.office.yancao.entity.DottleOperation">
         INSERT INTO dottle_operation (
             batch_id,operation_type,bags_used,weight_used,shift_type,operator,operation_time,
-            remark,create_time
+            remark,bag_ids,create_time
         ) VALUES (
                      #{batchId},#{operationType},#{bagsUsed},#{weightUsed},#{shiftType},#{operator},
-                     #{operationTime},#{remark},#{createTime} )
+                     #{operationTime},#{remark},#{bagIds,jdbcType=VARCHAR},#{createTime} )
     </insert>
 
     <update id="updateReceiveOperation">
@@ -72,10 +72,24 @@
         SELECT
         op.*,
         tb.batch_id as batch_id_str,
-        tbr.grade_name as brandName
+        tbr.grade_name as brandName,
+        COALESCE(
+            (SELECT GROUP_CONCAT(DISTINCT DATE_FORMAT(g.peel_date, '%Y-%m-%d') ORDER BY g.peel_date SEPARATOR ',')
+             FROM dottle_bag g
+             WHERE g.is_deleted = 0 AND FIND_IN_SET(g.id, op.bag_ids)),
+            bag.peel_dates,
+            DATE_FORMAT(tb.receive_date, '%Y-%m-%d')
+        ) as peel_dates
         FROM dottle_operation op
         LEFT JOIN dottle_batch tb ON op.batch_id = tb.id
         LEFT JOIN tobacco_grade_table tbr ON tb.brand_id = tbr.batch_number
+        LEFT JOIN (
+            SELECT batch_id,
+                   GROUP_CONCAT(DISTINCT DATE_FORMAT(peel_date, '%Y-%m-%d') ORDER BY peel_date SEPARATOR ',') AS peel_dates
+            FROM dottle_bag
+            WHERE is_deleted = 0
+            GROUP BY batch_id
+        ) bag ON bag.batch_id = op.batch_id
         <where>
             <if test="operationType != null">
                 AND op.operation_type = #{operationType}
